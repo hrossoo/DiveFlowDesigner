@@ -273,7 +273,7 @@ class EngineTest {
 
     @Test
     fun jumpLinksRoundTripAndStayShort() {
-        var j = Ops.addPoint(Ops.addBlock(Jump(name = "Sunset 4-way", load = "Load 7", tunnelFt = 14.0, defaultStance = Stance.HEAD_DOWN), Block.STAR, 4).first, 0)
+        var j = Ops.addPoint(Ops.addBlock(Jump(name = "Sunset 4-way", load = "Load 7", tunnelFt = 14.0, flying = Flying.MIXED), Block.STAR, 4).first, 0)
         j = Ops.rotate(Ops.move(j, 1, setOf(2), Vec(1.234, -0.567)), 1, setOf(1, 2, 3, 4), 33.3)
         j = Manifest.assignPerson(Manifest.setRoster(j, "Ana\nBo"), 2, 1)
         j = Seating.autoSeat(Manifest.assignAircraft(Manifest.addAircraft(j, Planes.TYPES[0]), setOf(1, 2), 1), 1)
@@ -299,7 +299,23 @@ class EngineTest {
         val j = JumpLink.decode(old)
         assertEquals("4-way belly", j.name)
         assertEquals(4, j.slots.size); assertEquals(2, j.points.size)
-        assertEquals(Stance.BELLY, j.defaultStance)
-        assertEquals(j.defaultStance, JumpFile.decode("""{"name":"x","points":[{"poses":[]}]}""").defaultStance) // old files too
+        assertEquals(Flying.BELLY, j.flying)
+        assertEquals(Flying.BELLY, JumpFile.decode("""{"name":"x","points":[{"poses":[]}]}""").flying) // old files too
+    }
+
+    @Test
+    fun mixedJumpsAlternateHeadUpAndHeadDownAndStillCloseGrips() {
+        for (n in listOf(4, 6, 10)) {
+            val (j, _) = Ops.addBlock(Jump(flying = Flying.MIXED), Block.STAR, n, Vec.ZERO, Flying.MIXED)
+            assertEquals(List(n) { if (it % 2 == 0) Stance.SIT else Stance.HEAD_DOWN }, j.slots.map { it.stance })
+            assertTrue(Grips.report(j, j.points[0]).all { it.state == HandState.GRIPPED }, "$n-way mixed base has open grips")
+        }
+        // A fifth jumper on a mixed 5-way carries the alternation on; other ways of flying do not alternate.
+        val five = Ops.addBlock(Jump(flying = Flying.MIXED), Block.STAR, 5, Vec.ZERO, Flying.MIXED).first
+        assertEquals(Stance.HEAD_DOWN, Flying.MIXED.stance(five.slots.size))
+        val more = Ops.addBlock(five, Block.LINE, 2, Vec(5.0, 0.0), Flying.MIXED).first
+        assertEquals(listOf(Stance.HEAD_DOWN, Stance.SIT), more.slots.takeLast(2).map { it.stance })
+        assertTrue(Ops.addBlock(Jump(), Block.STAR, 4, Vec.ZERO, Flying.HEAD_DOWN).first.slots.all { it.stance == Stance.HEAD_DOWN })
+        assertEquals(Flying.MIXED, JumpLink.decode(JumpLink.encode(more)).flying)
     }
 }

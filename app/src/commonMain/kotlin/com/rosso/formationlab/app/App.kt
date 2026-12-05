@@ -46,13 +46,13 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rosso.formationlab.engine.Block
+import com.rosso.formationlab.engine.Flying
 import com.rosso.formationlab.engine.Grips
 import com.rosso.formationlab.engine.Jump
 import com.rosso.formationlab.engine.Ops
 import com.rosso.formationlab.engine.Point
 import com.rosso.formationlab.engine.Pose
 import com.rosso.formationlab.engine.Puzzler
-import com.rosso.formationlab.engine.Stance
 import com.rosso.formationlab.engine.Vec
 
 private enum class Screen { HOME, EDITOR, SLOTS, PLANES, PRESENT, BUILDER }
@@ -133,12 +133,11 @@ private fun HomeScreen(store: Store, onOpen: (String) -> Unit, onImport: (String
     var entries by remember { mutableStateOf(store.list()) }
     var deleting by remember { mutableStateOf<Store.Entry?>(null) }
     var baseSize by remember { mutableStateOf(4) }
-    var baseStance by remember { mutableStateOf(Stance.BELLY) }
+    var baseFlying by remember { mutableStateOf(Flying.BELLY) }
     val pickFile = rememberFilePicker(onImport)
     val measurer = rememberTextMeasurer()
     val links = LocalUriHandler.current
     val dark = isSystemInDarkTheme()
-    val positions = listOf(Stance.BELLY to "Belly", Stance.SIT to "Head-up", Stance.HEAD_DOWN to "Head-down")
 
     Scaffold { pad ->
         Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -176,17 +175,17 @@ private fun HomeScreen(store: Store, onOpen: (String) -> Unit, onImport: (String
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Start a jump", style = MaterialTheme.typography.titleLarge)
-                            Text("Pick a base and how the group flies. Jumpers you add later start in the same body position.", style = MaterialTheme.typography.bodyMedium)
+                            Text("Pick a base and how the group flies. Jumpers you add later match it.", style = MaterialTheme.typography.bodyMedium)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 listOf(4, 6, 10).forEach { n -> FilterChip(baseSize == n, { baseSize = n }, { Text("$n-way base") }) }
                             }
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                positions.forEach { (st, name) -> FilterChip(baseStance == st, { baseStance = st }, { Text(name) }) }
+                                Flying.entries.forEach { f -> FilterChip(baseFlying == f, { baseFlying = f }, { Text(f.title) }) }
                             }
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
                                 Button(onClick = {
-                                    val name = "$baseSize-way ${positions.first { it.first == baseStance }.second.lowercase()}"
-                                    onOpen(store.create(Ops.addBlock(Jump(name = name, defaultStance = baseStance), Block.STAR, baseSize, stance = baseStance).first))
+                                    val name = "$baseSize-way ${baseFlying.title.lowercase()}"
+                                    onOpen(store.create(Ops.addBlock(Jump(name = name, flying = baseFlying), Block.STAR, baseSize, Vec.ZERO, baseFlying).first))
                                 }) { Text("Create jump") }
                                 TextButton(onClick = onBuilder) { Text("Draw a dive from a pool") }
                                 TextButton(onClick = pickFile) { Text("Open a jump file") }

@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.rosso.formationlab.engine.Block
+import com.rosso.formationlab.engine.Flying
 import com.rosso.formationlab.engine.Grips
 import com.rosso.formationlab.engine.HandState
 import com.rosso.formationlab.engine.Manifest
@@ -136,7 +137,7 @@ fun EditorScreen(
                             DropdownMenuItem(text = { Text(text) }, onClick = { menu = false; action() })
                         item("Add jumper") {
                             val c = vp?.world(Offset(size.width / 2f, size.height / 2f)) ?: Vec.ZERO
-                            val (j, ids) = Ops.addPoses(jump, listOf(Pose(0, c.x, c.y)), jump.defaultStance)
+                            val (j, ids) = Ops.addPoses(jump, listOf(Pose(0, c.x, c.y)), jump.flying.stance(jump.slots.size))
                             state.apply(j); state.selection = ids.toSet()
                         }
                         item("Add group...") { dialog = Dlg.BLOCK }
@@ -328,10 +329,10 @@ fun EditorScreen(
         Dlg.BLOCK -> {
             var block by remember { mutableStateOf(Block.STAR) }
             var n by remember { mutableStateOf(4f) }
-            var stance by remember { mutableStateOf(jump.defaultStance) }
+            var flying by remember { mutableStateOf(jump.flying) }
             FormDialog("Add group", "Add", { dialog = null }, {
                 val c = vp?.world(Offset(size.width / 2f, size.height / 2f)) ?: Vec.ZERO
-                val (j, ids) = Ops.addBlock(jump, block, n.roundToInt(), c, stance)
+                val (j, ids) = Ops.addBlock(jump, block, n.roundToInt(), c, flying)
                 state.apply(j); state.selection = ids.toSet()
             }) {
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
@@ -343,9 +344,7 @@ fun EditorScreen(
                 } else Text("Jumpers: ${block.fixedCount}")
                 Text("Body position", style = MaterialTheme.typography.labelMedium)
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    listOf(Stance.BELLY to "Belly", Stance.SIT to "Head-up", Stance.HEAD_DOWN to "Head-down").forEach { (st, name) ->
-                        FilterChip(stance == st, { stance = st }, { Text(name) }, Modifier.padding(end = 6.dp))
-                    }
+                    Flying.entries.forEach { f -> FilterChip(flying == f, { flying = f }, { Text(f.title) }, Modifier.padding(end = 6.dp)) }
                 }
             }
         }
@@ -377,7 +376,7 @@ fun EditorScreen(
             Stance.entries.forEach { s ->
                 TextButton(onClick = { state.apply(Ops.editSlots(jump, sel) { it.copy(stance = s) }); close() }) { Text(s.title) }
             }
-            Text("New jumpers on this jump start as: ${jump.defaultStance.title}", style = MaterialTheme.typography.bodySmall)
+            Text("New jumpers on this jump are added as: ${jump.flying.title}", style = MaterialTheme.typography.bodySmall)
         }
         Dlg.TUNNEL -> PickDialog("Tunnel size", { dialog = null }) { close ->
             TextButton(onClick = { state.apply(jump.copy(tunnelFt = null)); close() }) { Text("No tunnel (open sky)") }

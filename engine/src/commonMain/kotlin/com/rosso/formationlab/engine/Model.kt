@@ -16,6 +16,20 @@ enum class Stance(val title: String) {
     val vertical get() = this == SIT || this == STAND || this == HEAD_DOWN
 }
 
+/** How a jump is flown, which decides the body position of jumpers as they are added. */
+@Serializable
+enum class Flying(val title: String) {
+    BELLY("Belly"), HEAD_UP("Head-up"), HEAD_DOWN("Head-down"), MIXED("Mixed");
+
+    /** Body position of the n-th jumper on the jump, counting from 0. Mixed alternates head-up and head-down. */
+    fun stance(n: Int): Stance = when (this) {
+        BELLY -> Stance.BELLY
+        HEAD_UP -> Stance.SIT
+        HEAD_DOWN -> Stance.HEAD_DOWN
+        MIXED -> if (n % 2 == 0) Stance.SIT else Stance.HEAD_DOWN
+    }
+}
+
 /** One position in the dive. A slot exists in every point; a person and an aircraft can be attached. */
 @Serializable
 data class Slot(
@@ -83,8 +97,8 @@ data class Jump(
     val tunnelFt: Double? = null,
     /** Which load this jump is on, e.g. "Load 3" or "10:40". Jumps sharing a load are checked for people booked twice. */
     val load: String = "",
-    /** How this jump is flown. New jumpers and groups are added in this body position. */
-    val defaultStance: Stance = Stance.BELLY,
+    /** How this jump is flown. New jumpers and groups are added to match. */
+    val flying: Flying = Flying.BELLY,
 ) {
     fun slot(id: Int): Slot? = slots.firstOrNull { it.id == id }
     fun stanceOf(id: Int): Stance = slot(id)?.stance ?: Stance.BELLY

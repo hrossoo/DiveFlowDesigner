@@ -35,11 +35,11 @@ object Ops {
     }
 
     /** Adds new slots with the given poses (slot ids are assigned here) to every point. */
-    fun addPoses(jump: Jump, poses: List<Pose>, stance: Stance = Stance.BELLY, colors: List<Int>? = null): Pair<Jump, List<Int>> {
+    fun addPoses(jump: Jump, poses: List<Pose>, stance: Stance = Stance.BELLY, colors: List<Int>? = null, stances: List<Stance>? = null): Pair<Jump, List<Int>> {
         var next = (jump.slots.maxOfOrNull { it.id } ?: 0) + 1
         val placed = poses.map { it.copy(slotId = next++) }
         val slots = placed.mapIndexed { i, p ->
-            Slot(p.slotId, colors?.getOrNull(i) ?: PALETTE[(p.slotId - 1) % PALETTE.size], stance)
+            Slot(p.slotId, colors?.getOrNull(i) ?: PALETTE[(p.slotId - 1) % PALETTE.size], stances?.getOrNull(i) ?: stance)
         }
         val points = jump.points.map { it.copy(poses = it.poses + placed) }
         return jump.copy(slots = jump.slots + slots, points = points) to placed.map { it.slotId }
@@ -47,6 +47,14 @@ object Ops {
 
     fun addBlock(jump: Jump, block: Block, n: Int, c: Vec = Vec.ZERO, stance: Stance = Stance.BELLY): Pair<Jump, List<Int>> {
         val (j, ids) = addPoses(jump, blockPoses(block, n, c, stance), stance)
+        val set = ids.toSet()
+        return j.copy(points = j.points.map { Grips.autoGrip(j, it, set) }) to ids
+    }
+
+    /** Adds a ready-made group flown the way the jump is flown; on a mixed jump head-up and head-down alternate. */
+    fun addBlock(jump: Jump, block: Block, n: Int, c: Vec, flying: Flying): Pair<Jump, List<Int>> {
+        val poses = blockPoses(block, n, c, flying.stance(0))
+        val (j, ids) = addPoses(jump, poses, stances = poses.indices.map { flying.stance(jump.slots.size + it) })
         val set = ids.toSet()
         return j.copy(points = j.points.map { Grips.autoGrip(j, it, set) }) to ids
     }
