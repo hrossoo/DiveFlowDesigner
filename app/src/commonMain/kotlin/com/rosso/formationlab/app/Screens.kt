@@ -11,6 +11,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -32,6 +34,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -169,36 +172,89 @@ fun SlotsScreen(state: EditorState, store: Store, onPlanes: () -> Unit, onBack: 
     }
 }
 
-/** Draws rounds from a dive pool and turns each round into a jump. */
+private const val MY_POOLS = "My pools"
+
+/** Draws competition rounds by association, discipline and class, and turns each round into a jump. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BuilderScreen(store: Store, onBack: () -> Unit, onDone: () -> Unit) {
-    val pools = remember { listOf(Pools.FS4) + store.pools() }
-    var pool by remember { mutableStateOf<DivePool>(pools[0]) }
-    var rounds by remember { mutableStateOf(10f) }
+    val custom = remember { store.pools() }
+    var association by remember { mutableStateOf(Pools.USPA) }
+    var discipline by remember { mutableStateOf("4-way FS") }
+    var category by remember { mutableStateOf("Open") }
+    var customName by remember { mutableStateOf(custom.firstOrNull()?.name) }
+    var tieBreak by remember { mutableStateOf(true) }
     var draw by remember { mutableStateOf(listOf<List<PoolItem>>()) }
+
+    val associations = Pools.CLASSES.map { it.association }.distinct() + if (custom.isEmpty()) emptyList() else listOf(MY_POOLS)
+    val disciplines = Pools.CLASSES.filter { it.association == association }.map { it.discipline }.distinct()
+    val categories = Pools.CLASSES.filter { it.association == association && it.discipline == discipline }.map { it.category }
+    val chosen = Pools.find(association, discipline, category)
+    val pool: DivePool = if (association == MY_POOLS) custom.firstOrNull { it.name == customName } ?: custom.first() else chosen?.pool ?: Pools.CLASSES[0].pool
+    var rounds by remember(pool.name) { mutableStateOf(pool.rounds.toFloat()) }
+
+    // Picking a new association or discipline falls back to the first choice that exists under it.
+    fun pick(a: String = association, d: String = discipline, c: String = category) {
+        association = a
+        val ds = Pools.CLASSES.filter { it.association == a }.map { it.discipline }.distinct()
+        discipline = if (d in ds) d else ds.firstOrNull() ?: d
+        val cs = Pools.CLASSES.filter { it.association == a && it.discipline == discipline }.map { it.category }
+        category = if (c in cs) c else cs.firstOrNull() ?: c
+        draw = emptyList()
+    }
 
     Page("Dive builder", onBack) {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item {
-                Text("Pool", style = MaterialTheme.typography.titleMedium)
-                Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    pools.forEach { p -> FilterChip(pool == p, { pool = p; draw = emptyList() }, { Text(p.name) }, Modifier.padding(end = 6.dp)) }
+                Text("Rules", style = MaterialTheme.typography.titleMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    associations.forEach { a -> FilterChip(association == a, { pick(a = a) }, { Text(a) }) }
                 }
+                if (association == MY_POOLS) {
+                    Text("Pool", style = MaterialTheme.typography.titleMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        custom.forEach { p -> FilterChip(pool.name == p.name, { customName = p.name; draw = emptyList() }, { Text(p.name) }) }
+                    }
+                } else {
+                    Text("Discipline", style = MaterialTheme.typography.titleMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        disciplines.forEach { d -> FilterChip(discipline == d, { pick(d = d) }, { Text(d) }) }
+                    }
+                    if (categories.any { it.isNotEmpty() }) {
+                        Text("Class", style = MaterialTheme.typography.titleMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            categories.forEach { c -> FilterChip(category == c, { pick(c = c) }, { Text(c) }) }
+                        }
+                    }
+                }
+                val blocks = pool.items.count { it.isBlock }
+                val randoms = pool.items.size - blocks
                 Text(
-                    "${pool.items.count { !it.isBlock }} randoms, ${pool.items.count { it.isBlock }} blocks, ${pool.jumpers} jumpers, at least ${pool.minPoints} points a round.",
+                    buildString {
+                        append(if (blocks > 0) "$blocks blocks and $randoms randoms" else "$randoms formations")
+                        append(", ${pool.jumpers} jumpers. ")
+                        append(if (pool.minPoints <= 1) "One formation a round. " else "Each round is drawn until it has ${pool.minPoints} or ${pool.minPoints + 1} points. ")
+                        chosen?.takeIf { association != MY_POOLS }?.note?.takeIf { it.isNotEmpty() }?.let { append(it) }
+                    },
                     style = MaterialTheme.typography.bodySmall,
                 )
-                if (pool == Pools.FS4) Text(
-                    "This pool has formation names only, no pictures: each drawn point starts as a star for you to arrange. " +
-                        "Save one of your own jumps as a dive pool to draw from your own pictures.",
+                if (association != MY_POOLS) Text(
+                    "Names and class rules follow the USPA competition manual (November 2026). There are no formation pictures yet: " +
+                        "each drawn point starts as a round for you to arrange. Check the draw against your event's current rules.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Text("Rounds: ${rounds.roundToInt()}")
-                Slider(rounds, { rounds = it }, valueRange = 1f..10f, steps = 8)
+                Slider(rounds, { rounds = it; draw = emptyList() }, valueRange = 1f..10f, steps = 8)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Switch(tieBreak, { tieBreak = it; draw = emptyList() }); Text("  Also draw a tie-breaker round")
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { draw = Pools.draw(pool, rounds.roundToInt()) }) { Text(if (draw.isEmpty()) "Draw" else "Draw again") }
+                    OutlinedButton(onClick = { draw = Pools.draw(pool, rounds.roundToInt(), tieBreak = tieBreak) }) { Text(if (draw.isEmpty()) "Draw" else "Draw again") }
                     if (draw.isNotEmpty()) OutlinedButton(onClick = {
-                        draw.forEachIndexed { i, r -> store.create(Pools.build(pool, r, "Round ${i + 1}: ${Pools.describe(r)}")) }
+                        draw.forEachIndexed { i, r ->
+                            val label = if (tieBreak && i == draw.size - 1) "Tie-breaker" else "Round ${i + 1}"
+                            store.create(Pools.build(pool, r, "$label: ${Pools.describe(r)}"))
+                        }
                         onDone()
                     }) { Text("Create ${draw.size} jump(s)") }
                 }
@@ -206,8 +262,9 @@ fun BuilderScreen(store: Store, onBack: () -> Unit, onDone: () -> Unit) {
             items(draw.size) { i ->
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
-                        Text("Round ${i + 1}: ${Pools.describe(draw[i])}", style = MaterialTheme.typography.titleSmall)
-                        Text(draw[i].joinToString(", ") { if (it.isBlock) "${it.name} to ${it.second}" else it.name }, style = MaterialTheme.typography.bodySmall)
+                        val label = if (tieBreak && i == draw.size - 1) "Tie-breaker" else "Round ${i + 1}"
+                        Text("$label: ${Pools.describe(draw[i])}", style = MaterialTheme.typography.titleSmall)
+                        Text(draw[i].joinToString(", ") { if (it.isBlock && it.second != it.name) "${it.name} to ${it.second}" else it.name }, style = MaterialTheme.typography.bodySmall)
                     }
                 }
             }

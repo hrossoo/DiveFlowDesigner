@@ -25,7 +25,7 @@ are manual: download the newer APK and install it over the old one; your jumps a
 | **Tunnel check** | Overlay a 12 to 32 ft wind tunnel and see whether the formation fits. |
 | **People and planes** | Roster, one slot per person, plane capacity warnings, a door-size comparison between aircraft types, and a cabin layout for seating the load. |
 | **Loads** | Give jumps a load or time; anyone booked on two jumps of the same load is flagged. |
-| **Dive builder** | Draw competition rounds from a dive pool, or turn any of your own jumps into a pool. |
+| **Dive builder** | Draw competition rounds by association, discipline and class: USPA 4-way, 8-way, 10-way and 16-way FS, 4-way VFS and 2-way MFS with their classes, plus the international Open classes. Or turn any of your own jumps into a pool. |
 | **Brief and share** | Full-screen presentation mode (works with a Bluetooth clicker), picture export, an animated GIF of the dive, a PDF dive manual, and a narrow manifest picture sized for 58 mm receipt printers. |
 | **Send a jump** | Share a link that carries the whole jump (anyone who opens it gets their own copy on the website), or send the jump file. |
 
@@ -45,7 +45,9 @@ server. Clearing a browser's site data deletes the jumps kept there, so share th
 - **Plane figures are a starting point.** Only the Twin Otter and Caravan door sizes come from
   published figures. The other aircraft are marked "approximate" in the app. Every figure can be
   edited per plane; measure your own aircraft if it matters.
-- **The official 4-way pool has names only.** Drawn points start as a plain star for you to arrange.
+- **The official pools have names only so far.** Formation names and class rules follow the USPA
+  Skydiver's Competition Manual, chapter 9 (November 2026 edition). Drawn points start as a plain
+  round for you to arrange. Always check a draw against your event's current rules.
 - **The website needs a recent browser:** Chrome 119, Firefox 120, Safari 18.2, or newer.
 - This is a planning aid. It does not replace a briefing, a dirt dive or the judgement of the
   people organising the jump.

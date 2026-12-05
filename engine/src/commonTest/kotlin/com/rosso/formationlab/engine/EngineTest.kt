@@ -130,14 +130,54 @@ class EngineTest {
 
     @Test
     fun drawsFollowThePointRuleAndDoNotRepeatEarly() {
-        val rounds = Pools.draw(Pools.FS4, 6, Random(7))
-        assertEquals(38, Pools.FS4.items.size)
+        val open = Pools.find(Pools.USPA, "4-way FS", "Open")!!.pool
+        assertEquals(38, open.items.size); assertEquals(22, open.items.count { it.isBlock })
+        val rounds = Pools.draw(open, 6, Random(7))
         for (r in rounds) assertTrue(r.sumOf { it.points } in 5..6)
         val firstFive = rounds.take(5).flatten()
         assertEquals(firstFive.size, firstFive.toSet().size)
-        val jump = Pools.build(Pools.FS4, rounds[0], "Round 1")
+        val jump = Pools.build(open, rounds[0], "Round 1")
         assertEquals(rounds[0].sumOf { it.points }, jump.points.size)
         assertEquals(4, jump.slots.size)
+        assertEquals(7, Pools.draw(open, 6, Random(7), tieBreak = true).size)
+    }
+
+    @Test
+    fun everyClassDrawsFromItsOwnPoolWithItsOwnPointCount() {
+        fun codes(assoc: String, d: String, c: String) = Pools.find(assoc, d, c)!!.pool
+        // Pool sizes straight from the rules: blocks + randoms.
+        val sizes = mapOf(
+            "4-way FS/Intermediate" to (16 to 16), "4-way FS/Beginner" to (8 to 16), "8-way FS/Intermediate" to (15 to 16),
+            "16-way FS/" to (12 to 9), "4-way VFS/Advanced" to (17 to 8), "4-way VFS/Intermediate" to (10 to 5),
+            "2-way MFS/Open" to (22 to 16), "2-way MFS/Advanced" to (18 to 13), "2-way MFS/Intermediate" to (8 to 8),
+        )
+        for ((key, want) in sizes) {
+            val (d, c) = key.split('/')
+            val p = codes(Pools.USPA, d, c)
+            assertEquals(want, p.items.count { it.isBlock } to p.items.count { !it.isBlock }, key)
+        }
+        assertFalse(codes(Pools.USPA, "4-way FS", "Beginner").items.any { it.code == "8" })
+        assertFalse(codes(Pools.USPA, "2-way MFS", "Advanced").items.any { it.code in setOf("A", "F", "P", "4", "12", "13", "16") })
+        assertEquals("Molar", codes(Pools.USPA, "4-way FS", "Open").items.first { it.code == "1" }.name)
+        assertEquals("Turf", codes(Pools.USPA, "4-way FS", "Open").items.first { it.code == "3" }.second)
+
+        for (cls in Pools.CLASSES) {
+            val p = cls.pool
+            val draw = Pools.draw(p, p.rounds, Random(11), tieBreak = true)
+            assertEquals(p.rounds + 1, draw.size, p.name)
+            draw.forEachIndexed { n, r ->
+                assertEquals(r.size, r.toSet().size, "${p.name} round ${n + 1} repeats a formation")
+                if (p.finalItem != null && n == p.rounds - 1) assertEquals(listOf(p.finalItem), r)
+                else assertTrue(r.sumOf { it.points } in p.minPoints..p.minPoints + 1, "${p.name} round ${n + 1}: ${Pools.describe(r)}")
+            }
+            val jump = Pools.build(p, draw[0], "x")
+            assertEquals(p.jumpers, jump.slots.size, p.name); assertEquals(p.flying, jump.flying)
+        }
+        // 10-way: one formation a round, the Star only ever as round 6.
+        val ten = codes(Pools.USPA, "10-way FS", "")
+        val d = Pools.draw(ten, 6, Random(3), tieBreak = true)
+        assertTrue(d.all { it.size == 1 }); assertEquals("Star", d[5][0].name); assertEquals(1, d.flatten().count { it.name == "Star" })
+        assertEquals(18, Pools.CLASSES.size)
     }
 
     @Test
