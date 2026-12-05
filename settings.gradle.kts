@@ -15,3 +15,4 @@ dependencyResolutionManagement {
 rootProject.name = "skydive-planner"
 include(":engine")
 include(":app")
+include(":server")

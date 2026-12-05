@@ -69,6 +69,7 @@ your own changes on a device.
 
 ## How the code is laid out
 
+- `server/`: the online service (accounts, saved and published jumps, collections). Kotlin on the JVM with SQLite.
 - `engine/`: the model and all the logic (formations, grips, snapping, symmetry, undo, puzzler,
   tunnel fit, dive pools, planes and seating, manifest, file format). Plain Kotlin with unit tests,
   shared by every platform.
@@ -77,9 +78,23 @@ your own changes on a device.
   - `src/androidMain`: the Android pieces (files, share sheet).
   - `src/wasmJsMain`: the browser pieces (local storage, downloads).
 
+## The online service (in progress)
+
+`server/` is a small web service for accounts and online jumps: sign in with Google, keep jumps in
+your account, publish them as private, unlisted or public, share a private jump with chosen people
+by email, and group jumps into collections. It stores everything in one SQLite file. It has a test
+suite but is **not deployed yet**, and the app does not talk to it yet.
+
+```sh
+./gradlew :server:test
+DFD_GOOGLE_CLIENT_IDS=<your Google OAuth client id> ./gradlew :server:run
+```
+
+Names of the people on a jump are removed when it is stored online unless the owner chooses to keep them.
+
 ## Not built yet
 
-- Online publishing with comments and collections (these need a server and accounts).
+- Connecting the app to the online service (sign-in, publish, browse), and comments for the people a jump is shared with.
 - Pictures for the official dive pools.
 - Printing straight to a Bluetooth thermal printer. For now, export the receipt-width manifest
   picture and print it from the printer's own app.
