@@ -51,7 +51,7 @@ fun DrawScope.label(measurer: TextMeasurer, text: String, at: Offset, px: Float,
         color = color, fontSize = px.toSp(), fontWeight = FontWeight.Bold,
         shadow = if (edge) Shadow(Color.Black, blurRadius = px * 0.18f) else null,
     )
-    val layout = measurer.measure(text, style, maxLines = 1, softWrap = false)
+    val layout = measurer.measure(text, style, maxLines = 1, softWrap = false, density = this)
     drawText(layout, topLeft = Offset(at.x - layout.size.width / 2f, at.y - layout.size.height / 2f))
 }
 

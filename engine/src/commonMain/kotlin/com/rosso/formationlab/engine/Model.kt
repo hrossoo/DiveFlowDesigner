@@ -81,6 +81,8 @@ data class Jump(
     val roster: List<Person> = emptyList(),
     val aircraft: List<Aircraft> = emptyList(),
     val tunnelFt: Double? = null,
+    /** Which load this jump is on, e.g. "Load 3" or "10:40". Jumps sharing a load are checked for people booked twice. */
+    val load: String = "",
 ) {
     fun slot(id: Int): Slot? = slots.firstOrNull { it.id == id }
     fun stanceOf(id: Int): Stance = slot(id)?.stance ?: Stance.BELLY

@@ -160,7 +160,9 @@ fun EditorScreen(
                         item("Name this point...") { dialog = Dlg.POINT_NAME }
                         item("Save as a dive pool") { store.savePool(Pools.fromJump(jump)); note = "Saved \"${jump.name}\" as a pool for the dive builder" }
                         HorizontalDivider()
+                        item("Share as a link") { Export.link(sharing, jump).let { if (it.isNotEmpty()) note = it } }
                         item("Share jump file") { Export.jumpFile(sharing, jump) }
+                        item("Share dive as animated GIF") { Export.gif(sharing, jump, measurer) }
                         item("Share this point as image") { Export.png(sharing, jump, state.pointIndex, measurer) }
                         item("Share this point as PDF") { Export.pdf(sharing, jump, measurer, state.pointIndex) }
                         item("Share dive manual (PDF)") { Export.pdf(sharing, jump, measurer) }

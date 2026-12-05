@@ -1,29 +1,82 @@
 package com.rosso.formationlab.app
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.sp
+import com.rosso.formationlab.engine.Gif
 import com.rosso.formationlab.engine.Grips
 import com.rosso.formationlab.engine.Jump
 import com.rosso.formationlab.engine.JumpFile
+import com.rosso.formationlab.engine.JumpLink
 import com.rosso.formationlab.engine.Manifest
+import com.rosso.formationlab.engine.Ops
 import com.rosso.formationlab.engine.Point
 
 object Export {
     /** One point drawn on white, zoomed to fit. */
-    fun image(jump: Jump, point: Point, measurer: TextMeasurer, px: Int = 1400): ImageBitmap {
+    fun image(jump: Jump, point: Point, measurer: TextMeasurer, px: Int = 1400, fit: List<Point> = listOf(point), grips: Boolean = true): ImageBitmap {
         val img = ImageBitmap(px, px)
         val size = Size(px.toFloat(), px.toFloat())
         CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(img), size) {
             drawRect(Color.White)
-            drawFormation(jump, point, fitView(jump, listOf(point), size.width, size.height), measurer, grips = Grips.report(jump, point))
+            drawFormation(jump, point, fitView(jump, fit, size.width, size.height), measurer, grips = if (grips) Grips.report(jump, point) else emptyList())
         }
         return img
+    }
+
+    const val SITE = "https://skydive.rosso.ws/"
+
+    /** A link that carries the whole jump; opening it on the website adds a copy there. */
+    fun link(sharing: Sharing, jump: Jump): String = sharing.link(SITE + "#j=" + JumpLink.encode(jump))
+
+    /** The dive as a looping animation: each point is held, then everyone flies to the next. */
+    fun gif(sharing: Sharing, jump: Jump, measurer: TextMeasurer, px: Int = 480, steps: Int = 10) {
+        fun pixels(point: Point, grips: Boolean) = IntArray(px * px).also { image(jump, point, measurer, px, jump.points, grips).readPixels(it) }
+        val frames = ArrayList<Gif.Frame>()
+        jump.points.forEachIndexed { i, pt ->
+            frames += Gif.Frame(pixels(pt, true), 120)
+            jump.points.getOrNull(i + 1)?.let { next ->
+                for (k in 1..steps) {
+                    val t = k / (steps + 1.0)
+                    frames += Gif.Frame(pixels(Ops.interpolate(pt, next, t * t * (3 - 2 * t)), false), 6)
+                }
+            }
+        }
+        sharing.file("${safeName(jump)}.gif", "image/gif", Gif.encode(px, px, frames))
+    }
+
+    /**
+     * The manifest as a tall, narrow black-and-white picture, 384 dots wide: the width of 58 mm
+     * receipt and label printers. Print it from the printer's own app.
+     */
+    fun receipt(sharing: Sharing, jump: Jump, notes: List<String>, measurer: TextMeasurer) {
+        val width = 384
+        val pad = 12
+        val lines = Manifest.text(jump).trimEnd().lines() + (if (notes.isEmpty()) emptyList() else listOf("") + notes.map { "! $it" })
+        val density = Density(1f)
+        val layouts = lines.mapIndexed { i, line ->
+            val style = TextStyle(color = Color.Black, fontSize = (if (i == 0) 30 else 24).sp, fontWeight = if (i == 0 || line.endsWith(":") || !line.startsWith(" ")) FontWeight.Bold else FontWeight.Medium)
+            measurer.measure(line.ifEmpty { " " }, style, constraints = Constraints(maxWidth = width - 2 * pad), density = density)
+        }
+        val height = layouts.sumOf { it.size.height } + 2 * pad + 48
+        val img = ImageBitmap(width, height)
+        CanvasDrawScope().draw(density, LayoutDirection.Ltr, Canvas(img), Size(width.toFloat(), height.toFloat())) {
+            drawRect(Color.White)
+            var y = pad.toFloat()
+            for (l in layouts) { drawText(l, topLeft = Offset(pad.toFloat(), y)); y += l.size.height }
+        }
+        sharing.file("${safeName(jump)}-manifest-58mm.png", "image/png", encodePng(img))
     }
 
     private fun safeName(jump: Jump) = jump.name.replace(Regex("[^A-Za-z0-9 _-]"), "_").ifBlank { "jump" }

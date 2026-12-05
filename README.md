@@ -1,4 +1,4 @@
-# Formation Lab
+# DiveFlowDesigner
 
 A free, open-source planner for formation skydives. Build the formation, sequence the points of the
 dive, load the plane and brief the team, on Android or in a browser.
@@ -24,8 +24,10 @@ are manual: download the newer APK and install it over the old one; your jumps a
 | **Points** | Multi-point dives with animated moves between points. The puzzler re-slots people so everyone flies the shortest way without changing the pictures. |
 | **Tunnel check** | Overlay a 12 to 32 ft wind tunnel and see whether the formation fits. |
 | **People and planes** | Roster, one slot per person, plane capacity warnings, a door-size comparison between aircraft types, and a cabin layout for seating the load. |
+| **Loads** | Give jumps a load or time; anyone booked on two jumps of the same load is flagged. |
 | **Dive builder** | Draw competition rounds from a dive pool, or turn any of your own jumps into a pool. |
-| **Brief and share** | Full-screen presentation mode (works with a Bluetooth clicker), picture export, a PDF dive manual, and jump files you can send to your team. |
+| **Brief and share** | Full-screen presentation mode (works with a Bluetooth clicker), picture export, an animated GIF of the dive, a PDF dive manual, and a narrow manifest picture sized for 58 mm receipt printers. |
+| **Send a jump** | Share a link that carries the whole jump (anyone who opens it gets their own copy on the website), or send the jump file. |
 
 ![Editor with a 4-way star, grips closed](docs/editor.png)
 
@@ -77,10 +79,10 @@ your own changes on a device.
 
 ## Not built yet
 
-- Online publishing, comments and collections (these need a server).
+- Online publishing with comments and collections (these need a server and accounts).
 - Pictures for the official dive pools.
-- Animated GIF export and thermal-printer manifests.
-- Double-booking checks across several jumps.
+- Printing straight to a Bluetooth thermal printer. For now, export the receipt-width manifest
+  picture and print it from the printer's own app.
 
 ## Contributing
 
@@ -89,7 +91,7 @@ planes, and corrections from people who organise big-ways.
 
 ## Support
 
-Formation Lab is free. If it saves you time at the dropzone, you can support it through the
+DiveFlowDesigner is free. If it saves you time at the dropzone, you can support it through the
 **Sponsor** button at the top of this repository.
 
 ## Licence
@@ -97,4 +99,4 @@ Formation Lab is free. If it saves you time at the dropzone, you can support it 
 GPL-3.0-or-later; see [LICENSE](LICENSE). You may use, study, share and change this program.
 Versions you distribute must stay under the same licence.
 
-Formation Lab is an independent project and is not affiliated with any other skydive planning product.
+DiveFlowDesigner is an independent project and is not affiliated with any other skydive planning product.

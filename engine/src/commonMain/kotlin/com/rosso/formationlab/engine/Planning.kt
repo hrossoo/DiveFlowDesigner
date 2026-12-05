@@ -164,8 +164,23 @@ object Manifest {
         return out
     }
 
+    /**
+     * People booked twice: anyone with a slot on this jump who also has a slot on another jump
+     * marked with the same load. People are matched by name, ignoring case and spacing.
+     */
+    fun clashes(jump: Jump, others: List<Jump>): List<String> {
+        fun key(s: String) = s.trim().lowercase()
+        fun booked(j: Jump) = j.slots.mapNotNull { j.person(it.personId)?.name }.associateBy { key(it) }
+        val load = key(jump.load)
+        if (load.isEmpty()) return emptyList()
+        val mine = booked(jump)
+        return others.filter { key(it.load) == load }.flatMap { other ->
+            booked(other).keys.filter { it in mine }.map { "${mine.getValue(it)} is also on \"${other.name}\" on the same load" }
+        }
+    }
+
     fun text(jump: Jump): String = buildString {
-        appendLine(jump.name)
+        appendLine(if (jump.load.isBlank()) jump.name else "${jump.name} (${jump.load.trim()})")
         val groups = jump.aircraft.map { a -> "${a.name}${if (a.lead) " (lead)" else ""}" to jump.slots.filter { it.aircraftId == a.id } } +
             listOf("No plane" to jump.slots.filter { it.aircraftId == null })
         for ((title, slots) in groups) {

@@ -21,6 +21,10 @@ private fun download(name: String, mime: String, base64: String) {
     js("{ const a = document.createElement('a'); a.href = 'data:' + mime + ';base64,' + base64; a.download = name; document.body.appendChild(a); a.click(); a.remove(); }")
 }
 
+private fun copyText(text: String) {
+    js("{ if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).catch(() => window.prompt('Copy this link', text)); else window.prompt('Copy this link', text); }")
+}
+
 private fun pickFile(onText: (String) -> Unit) {
     js("{ const i = document.createElement('input'); i.type = 'file'; i.accept = '.fplan,.json,application/json'; i.onchange = () => { const f = i.files[0]; if (f) f.text().then(t => onText(t)); }; i.click(); }")
 }
@@ -38,6 +42,7 @@ private object BrowserStorage : Storage {
 private object BrowserDownload : Sharing {
     override fun file(name: String, mime: String, bytes: ByteArray) = download(name, mime, Base64.encode(bytes))
     override fun text(name: String, text: String) = file("$name.txt", "text/plain", text.encodeToByteArray())
+    override fun link(url: String): String { copyText(url); return "Link copied. Anyone who opens it gets their own copy of this jump." }
 }
 
 @Composable

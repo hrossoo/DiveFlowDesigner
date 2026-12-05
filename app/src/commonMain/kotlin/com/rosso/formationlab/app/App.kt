@@ -93,7 +93,7 @@ private fun Root(incoming: String?, onIncomingHandled: () -> Unit) {
     var backdrop by remember { mutableStateOf(store.backdrop) }
 
     fun open(id: String) { editor = EditorState(store, id, store.load(id)); screen = Screen.EDITOR }
-    fun import(text: String) { runCatching { open(store.import(text)) }.onFailure { note = "That file is not a Formation Lab jump." } }
+    fun import(text: String) { runCatching { open(store.import(text)) }.onFailure { note = "That file is not a DiveFlowDesigner jump." } }
 
     LaunchedEffect(incoming) { incoming?.let { import(it); onIncomingHandled() } }
     note?.let { Notice(it) { note = null } }
@@ -107,7 +107,7 @@ private fun Root(incoming: String?, onIncomingHandled: () -> Unit) {
             ed, store, backdrop, { backdrop = it; store.backdrop = it },
             { screen = Screen.HOME }, { screen = Screen.SLOTS }, { screen = Screen.PLANES }, { screen = Screen.PRESENT },
         )
-        screen == Screen.SLOTS && ed != null -> SlotsScreen(ed, { screen = Screen.PLANES }) { screen = Screen.EDITOR }
+        screen == Screen.SLOTS && ed != null -> SlotsScreen(ed, store, { screen = Screen.PLANES }) { screen = Screen.EDITOR }
         screen == Screen.PLANES && ed != null -> PlanesScreen(ed) { screen = Screen.EDITOR }
         screen == Screen.PRESENT && ed != null -> PresentScreen(ed, backdrop) { screen = Screen.EDITOR }
         screen == Screen.BUILDER -> BuilderScreen(store, { screen = Screen.HOME }, { screen = Screen.HOME })
@@ -145,7 +145,7 @@ private fun HomeScreen(store: Store, onOpen: (String) -> Unit, onImport: (String
             LazyColumn(Modifier.widthIn(max = 760.dp).fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 item {
                     Column(Modifier.padding(top = 16.dp)) {
-                        Text("Formation Lab", style = MaterialTheme.typography.headlineLarge)
+                        Text("DiveFlowDesigner", style = MaterialTheme.typography.headlineLarge)
                         Text(
                             "Plan your next skydive: build the formation, sequence the points, load the plane and brief the team.",
                             style = MaterialTheme.typography.bodyLarge,
@@ -204,7 +204,7 @@ private fun HomeScreen(store: Store, onOpen: (String) -> Unit, onImport: (String
                             }
                             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                                 Text(e.jump.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text("${e.jump.slots.size} jumpers, ${e.jump.points.size} point(s)", style = MaterialTheme.typography.bodySmall)
+                                Text("${e.jump.slots.size} jumpers, ${e.jump.points.size} point(s)" + if (e.jump.load.isBlank()) "" else ", ${e.jump.load.trim()}", style = MaterialTheme.typography.bodySmall)
                             }
                             TextButton(onClick = { deleting = e }) { Text("Delete") }
                         }

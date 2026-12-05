@@ -77,8 +77,11 @@ fun Page(title: String, onBack: () -> Unit, actions: @Composable () -> Unit = {}
 
 /** Roster, who is in which slot, and which plane each slot rides. */
 @Composable
-fun SlotsScreen(state: EditorState, onPlanes: () -> Unit, onBack: () -> Unit) {
+fun SlotsScreen(state: EditorState, store: Store, onPlanes: () -> Unit, onBack: () -> Unit) {
     val sharing = rememberSharing()
+    val measurer = rememberTextMeasurer()
+    // Other saved jumps, to spot people booked twice on the same load.
+    val others = remember { store.list().filter { it.id != state.id }.map { it.jump } }
     val jump = state.jump
     var names by remember { mutableStateOf(jump.roster.joinToString("\n") { it.name }) }
 
@@ -86,7 +89,7 @@ fun SlotsScreen(state: EditorState, onPlanes: () -> Unit, onBack: () -> Unit) {
         TextButton(onClick = { sharing.text("${jump.name} manifest", Manifest.text(jump)) }) { Text("Share manifest") }
     }) {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val issues = Manifest.issues(jump)
+            val issues = Manifest.issues(jump) + Manifest.clashes(jump, others)
             if (issues.isNotEmpty()) item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp)) {
@@ -94,6 +97,13 @@ fun SlotsScreen(state: EditorState, onPlanes: () -> Unit, onBack: () -> Unit) {
                         issues.forEach { Text("- $it") }
                     }
                 }
+            }
+            item {
+                OutlinedTextField(
+                    jump.load, { state.apply(jump.copy(load = it.take(40))) }, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("Load or time (jumps with the same load are checked for double bookings)") },
+                )
+                TextButton(onClick = { Export.receipt(sharing, jump, issues, measurer) }) { Text("Manifest picture for a receipt printer") }
             }
             item {
                 Text("Roster", style = MaterialTheme.typography.titleMedium)

@@ -15,6 +15,9 @@ interface Storage {
 interface Sharing {
     fun file(name: String, mime: String, bytes: ByteArray)
     fun text(name: String, text: String)
+
+    /** Shares a web link. Returns a short message to show the person, or "" if none is needed. */
+    fun link(url: String): String
 }
 
 @Composable

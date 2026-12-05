@@ -254,4 +254,41 @@ class EngineTest {
         // Far from anyone, grip snapping changes nothing.
         assertEquals(Vec(1.0, 3.0), Ops.snapDrag(j, 0, setOf(2), 2, Vec(1.0, 3.0), null, grip = true))
     }
+
+    @Test
+    fun peopleBookedOnTwoJumpsOfTheSameLoadAreFlagged() {
+        fun jump(name: String, load: String, vararg who: String): Jump {
+            var j = Manifest.setRoster(Ops.addBlock(Jump(name = name, load = load), Block.STAR, 4).first, who.joinToString("\n"))
+            j.roster.forEachIndexed { i, p -> j = Manifest.assignPerson(j, i + 1, p.id) }
+            return j
+        }
+        val a = jump("Team A", "Load 3", "Ana", "Bo")
+        val b = jump("Team B", " load 3 ", "Cy", "ana ")
+        val c = jump("Team C", "Load 4", "Ana")
+        val unassigned = Manifest.setRoster(Ops.addBlock(Jump(name = "Team D", load = "Load 3"), Block.STAR, 4).first, "Ana")
+        assertEquals(listOf("Ana is also on \"Team B\" on the same load"), Manifest.clashes(a, listOf(b, c, unassigned)))
+        assertTrue(Manifest.clashes(a.copy(load = ""), listOf(b)).isEmpty()) // no load set: nothing to compare
+        assertTrue(Manifest.text(a).startsWith("Team A (Load 3)"))
+    }
+
+    @Test
+    fun jumpLinksRoundTripAndStayShort() {
+        var j = Ops.addPoint(Ops.addBlock(Jump(name = "Sunset 4-way", load = "Load 7", tunnelFt = 14.0), Block.STAR, 4).first, 0)
+        j = Ops.rotate(Ops.move(j, 1, setOf(2), Vec(1.234, -0.567)), 1, setOf(1, 2, 3, 4), 33.3)
+        j = Manifest.assignPerson(Manifest.setRoster(j, "Ana\nBo"), 2, 1)
+        j = Seating.autoSeat(Manifest.assignAircraft(Manifest.addAircraft(j, Planes.TYPES[0]), setOf(1, 2), 1), 1)
+        j = Ops.editSlots(j, setOf(3)) { it.copy(stance = Stance.HEAD_DOWN) }
+        val link = JumpLink.encode(j)
+        assertTrue(link.length < 400, "link is ${link.length} characters")
+        assertTrue(link.all { it.isLetterOrDigit() || it == '-' || it == '_' })
+        val back = JumpLink.decode(link)
+        assertEquals(j.copy(points = emptyList()), back.copy(points = emptyList())) // everything but positions is exact
+        for ((p, q) in j.points.flatMap { it.poses }.zip(back.points.flatMap { it.poses })) {
+            assertEquals(p.slotId, q.slotId)
+            assertEquals(p.x, q.x, 0.006); assertEquals(p.y, q.y, 0.006); assertEquals(p.heading, q.heading, 0.06)
+            assertEquals(p.leftArm, q.leftArm, 0.006); assertEquals(p.rightAngle, q.rightAngle, 0.6)
+        }
+        assertTrue(runCatching { JumpLink.decode("not a link!") }.isFailure)
+        assertTrue(runCatching { JumpLink.decode("AAAA") }.isFailure)
+    }
 }

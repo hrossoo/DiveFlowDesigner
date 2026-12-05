@@ -34,6 +34,8 @@ private class ShareSheet(private val ctx: Context) : Sharing {
     override fun text(name: String, text: String) {
         ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Share $name"))
     }
+
+    override fun link(url: String): String { text("link", url); return "" }
 }
 
 @Composable
