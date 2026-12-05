@@ -5,6 +5,11 @@ dive, load the plane and brief the team, on Android or in a browser.
 
 **Try it now: [skydive.rosso.ws](https://skydive.rosso.ws)** (nothing to install, no account).
 
+**Android app: [download the latest APK](https://github.com/hrossoo/DiveFlowDesigner/releases/latest)**
+from the Releases page. Open the file on your phone or tablet and allow your browser or file app to
+install it when Android asks. It needs Android 8.0 or newer. It is not on the Play Store, so updates
+are manual: download the newer APK and install it over the old one; your jumps are kept.
+
 ![Front page with a moving preview and the options for starting a jump](docs/home.png)
 
 ## What it does
@@ -55,6 +60,10 @@ You need JDK 17 and, for the Android app, the Android SDK.
 
 The website is plain static files. Serve the output folder with any web server that sends `.wasm`
 files as `application/wasm`.
+
+Release APKs are signed with a key that is not in this repository. `./gradlew :app:assembleRelease`
+without a `keystore.properties` file produces an unsigned APK; a debug build is the easy way to try
+your own changes on a device.
 
 ## How the code is laid out
 
