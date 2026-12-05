@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Formation Lab: plan formation skydives in your browser. Free and open source.">
+    <title>Formation Lab</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <style>
+        html, body { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; background: #F8FBFF; }
+        #loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+                   font: 18px system-ui, sans-serif; color: #1565C0; text-align: center; padding: 24px; }
+        @media (prefers-color-scheme: dark) { html, body { background: #0E1620; } #loading { color: #90CAF9; } }
+    </style>
+</head>
+<body>
+<div id="loading">Loading Formation Lab...</div>
+<noscript>Formation Lab needs JavaScript to run.</noscript>
+<script>
+    // If the app has not started after a while, the browser is probably too old to run it.
+    setTimeout(function () {
+        var e = document.getElementById('loading');
+        if (e) e.textContent = 'Formation Lab is taking a long time to start. It needs a recent browser: Chrome 119, Firefox 120 or Safari 18.2, or newer.';
+    }, 20000);
+</script>
+<script type="application/javascript" src="formationlab.js"></script>
+</body>
+</html>
