@@ -208,7 +208,7 @@ fun EditorScreen(
                         Row {
                             TextButton(onClick = { playing = !playing; if (!playing) anim = null }, enabled = jump.points.size > 1) { Text(if (playing) "Stop" else "Play") }
                             TextButton(onClick = { state.apply(Ops.addPoint(jump, state.pointIndex)); state.pointIndex++ }, enabled = !playing) { Text("Add point") }
-                            TextButton(onClick = { state.apply(Ops.removePoint(jump, state.pointIndex)) }, enabled = jump.points.size > 1 && !playing) { Text("Remove") }
+                            TextButton(onClick = { state.apply(Ops.removePoint(jump, state.pointIndex)) }, enabled = jump.points.size > 1 && !playing) { Text("Delete") }
                         }
                     }
                 }
@@ -243,6 +243,7 @@ fun EditorScreen(
                         val path = arrayListOf(down.position)
                         // Dragging a jumper that is not selected picks it up on its own.
                         if (hit != null && hit !in state.selection) state.selection = setOf(hit)
+                        state.dragAnchor = hit
                         while (true) {
                             val ev = awaitPointerEvent()
                             val pressed = ev.changes.filter { it.pressed }
@@ -278,7 +279,7 @@ fun EditorScreen(
                             }
                             lasso && moved -> state.selection = Ops.inside(state.point, path.map { end.world(it) })
                             hit != null && state.dragDelta != Vec.ZERO -> {
-                                val d = state.dragDelta
+                                val d = state.dragOffset()
                                 state.dragDelta = Vec.ZERO
                                 state.apply(Ops.move(state.jump, state.pointIndex, state.selection, d))
                             }
@@ -305,7 +306,13 @@ fun EditorScreen(
                 if (lasso) append(" · draw around jumpers to select")
                 if (sel.size > 1) append(" · ${sel.size} selected")
             }
-            Text(status, Modifier.align(Alignment.TopStart).padding(8.dp), style = MaterialTheme.typography.labelMedium)
+            Column(Modifier.align(Alignment.TopStart).padding(horizontal = 8.dp, vertical = 4.dp)) {
+                Text(status, style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(state.snapGrid, { state.toggleSnapGrid() }, { Text("Snap to grid") })
+                    FilterChip(state.snapGrip, { state.toggleSnapGrip() }, { Text("Snap to grips") })
+                }
+            }
             if (jump.slots.isEmpty()) Text(
                 "Empty jump. Use the menu to add a jumper or a group.",
                 Modifier.align(Alignment.Center).padding(24.dp), style = MaterialTheme.typography.bodyLarge,

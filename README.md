@@ -1,42 +1,91 @@
 # Formation Lab
 
-Android app and website for planning formation skydives: lay out formations, sequence the points of a
-dive, slot people and planes, brief from the screen, and share plans. An original app with its own
-design and file format (`.fplan`, JSON).
+A free, open-source planner for formation skydives. Build the formation, sequence the points of the
+dive, load the plane and brief the team, on Android or in a browser.
 
-- `engine/`: shared Kotlin model and logic (grips, symmetry, undo, slot puzzler, tunnel fit, dive
-  pools, planes and seating, manifest, file format), with unit tests.
-- `app/`: the user interface, written once with Compose Multiplatform and built two ways:
-  an Android app and a website (Kotlin/Wasm). Shared code is in `src/commonMain`; the small
-  Android-only and browser-only parts are in `src/androidMain` and `src/wasmJsMain`.
+**Try it now: [skydive.rosso.ws](https://skydive.rosso.ws)** (nothing to install, no account).
 
-## Build
+![Front page with a moving preview and the options for starting a jump](docs/home.png)
+
+## What it does
+
+| | |
+|---|---|
+| **Build formations** | Drag jumpers into place, or drop in a ready-made star, donut, diamond, zipper or line. Start from a 4-way, 6-way or 10-way base. |
+| **Body positions** | Belly, head-up (sit or stand), head-down, wingsuit and canopy (CRW) flyers, mixed freely in one picture. |
+| **Grips** | Hands turn green when a grip is closed and amber when the gap can be closed. "Take grips" closes every gap a real arm could reach. |
+| **Snapping** | Two switches in the editor: snap to grid (quarter-metre steps) and snap to grips (a jumper dropped close to a grip lands exactly on it). |
+| **Symmetry** | Build one section and repeat it around the centre in 2 to 10 parts, mirrored if you like. |
+| **Points** | Multi-point dives with animated moves between points. The puzzler re-slots people so everyone flies the shortest way without changing the pictures. |
+| **Tunnel check** | Overlay a 12 to 32 ft wind tunnel and see whether the formation fits. |
+| **People and planes** | Roster, one slot per person, plane capacity warnings, a door-size comparison between aircraft types, and a cabin layout for seating the load. |
+| **Dive builder** | Draw competition rounds from a dive pool, or turn any of your own jumps into a pool. |
+| **Brief and share** | Full-screen presentation mode (works with a Bluetooth clicker), picture export, a PDF dive manual, and jump files you can send to your team. |
+
+![Editor with a 4-way star, grips closed](docs/editor.png)
+
+![A 10-way head-down base](docs/base-10-way-head-down.png)
+
+## Your data
+
+Jumps are stored on your own device: in the app's private storage on Android, and in the browser's
+local storage on the web. There are no accounts, no ads and no tracking, and nothing is sent to a
+server. Clearing a browser's site data deletes the jumps kept there, so share the jump file
+(`.fplan`, plain JSON) if you want a copy.
+
+## Good to know
+
+- **Plane figures are a starting point.** Only the Twin Otter and Caravan door sizes come from
+  published figures. The other aircraft are marked "approximate" in the app. Every figure can be
+  edited per plane; measure your own aircraft if it matters.
+- **The official 4-way pool has names only.** Drawn points start as a plain star for you to arrange.
+- **The website needs a recent browser:** Chrome 119, Firefox 120, Safari 18.2, or newer.
+- This is a planning aid. It does not replace a briefing, a dirt dive or the judgement of the
+  people organising the jump.
+
+## Build it yourself
+
+You need JDK 17 and, for the Android app, the Android SDK.
 
 ```sh
-export JAVA_HOME=$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home
 ./gradlew :engine:jvmTest                 # unit tests
-./gradlew :app:assembleDebug              # Android: app/build/outputs/apk/debug/app-debug.apk
+./gradlew :app:assembleDebug              # Android app: app/build/outputs/apk/debug/app-debug.apk
 ./gradlew :app:wasmJsBrowserDistribution  # website: app/build/dist/wasmJs/productionExecutable
 ```
 
-The website is plain static files; serve the output folder with any web server. It keeps jumps
-in the browser's local storage, has no accounts and sends nothing to a server. It needs a recent
-browser (Chrome 119, Firefox 120, Safari 18.2, or newer).
+The website is plain static files. Serve the output folder with any web server that sends `.wasm`
+files as `application/wasm`.
 
-## Plane figures
+## How the code is laid out
 
-The plane catalog (`engine/.../Planes.kt`) has door sizes and typical loads. Only the Twin Otter and
-Caravan doors come from published figures; the rest are flagged approximate and should be checked.
-Every figure can be edited per plane in the app.
+- `engine/`: the model and all the logic (formations, grips, snapping, symmetry, undo, puzzler,
+  tunnel fit, dive pools, planes and seating, manifest, file format). Plain Kotlin with unit tests,
+  shared by every platform.
+- `app/`: the user interface, written once with Compose Multiplatform.
+  - `src/commonMain`: every screen and the drawing code.
+  - `src/androidMain`: the Android pieces (files, share sheet).
+  - `src/wasmJsMain`: the browser pieces (local storage, downloads).
 
 ## Not built yet
 
-- Online publishing, accounts, comments and collections (needs a server).
-- Pictures for the official 4-way pool (the builder has the names only; drawn points start as a star).
+- Online publishing, comments and collections (these need a server).
+- Pictures for the official dive pools.
 - Animated GIF export and thermal-printer manifests.
-- Double-booking checks across several jumps (within one jump a person can only hold one slot).
+- Double-booking checks across several jumps.
+
+## Contributing
+
+Issues and pull requests are welcome, especially measured door sizes and cabin layouts for jump
+planes, and corrections from people who organise big-ways.
+
+## Support
+
+Formation Lab is free. If it saves you time at the dropzone, you can support it through the
+**Sponsor** button at the top of this repository.
 
 ## Licence
 
-GPL-3.0-or-later. See `LICENSE`. You may use, study, share and change this program; versions you
-distribute must stay under the same licence.
+GPL-3.0-or-later; see [LICENSE](LICENSE). You may use, study, share and change this program.
+Versions you distribute must stay under the same licence.
+
+Formation Lab is an independent project and is not affiliated with any other skydive planning product.

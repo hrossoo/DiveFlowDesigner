@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.rosso.formationlab.engine.Body
 import com.rosso.formationlab.engine.DivePool
 import com.rosso.formationlab.engine.History
 import com.rosso.formationlab.engine.Jump
@@ -54,9 +55,22 @@ class Store(private val storage: Storage) {
     fun savePool(pool: DivePool) =
         storage.write("pools/" + pool.name.replace(Regex("[^A-Za-z0-9 _-]"), "_"), JumpFile.encodePool(pool))
 
+    private fun readFlag(name: String, default: Boolean) = storage.read("prefs/$name")?.let { it == "on" } ?: default
+    private fun writeFlag(name: String, on: Boolean) = storage.write("prefs/$name", if (on) "on" else "off")
+
     var backdrop: Boolean
-        get() = storage.read("prefs/backdrop") != "off"
-        set(on) = storage.write("prefs/backdrop", if (on) "on" else "off")
+        get() = readFlag("backdrop", default = true)
+        set(on) = writeFlag("backdrop", on)
+
+    /** Dragged jumpers land on the quarter-metre grid. */
+    var snapGrid: Boolean
+        get() = readFlag("snapGrid", default = false)
+        set(on) = writeFlag("snapGrid", on)
+
+    /** Dragged jumpers jump onto a grip when a hand comes close to one. */
+    var snapGrip: Boolean
+        get() = readFlag("snapGrip", default = true)
+        set(on) = writeFlag("snapGrip", on)
 }
 
 /** The jump being edited: undo history, which point is showing, and what is selected. */
@@ -66,13 +80,24 @@ class EditorState(private val store: Store, val id: String, initial: Jump) {
     var pointIndex by mutableIntStateOf(0)
     var selection by mutableStateOf(setOf<Int>())
     var dragDelta by mutableStateOf(Vec.ZERO)
+    /** The jumper under the finger during a drag: the one that lands on the grid. */
+    var dragAnchor by mutableStateOf<Int?>(null)
+    var snapGrid by mutableStateOf(store.snapGrid); private set
+    var snapGrip by mutableStateOf(store.snapGrip); private set
+
+    fun toggleSnapGrid() { snapGrid = !snapGrid; store.snapGrid = snapGrid }
+    fun toggleSnapGrip() { snapGrip = !snapGrip; store.snapGrip = snapGrip }
+
+    /** The drag as it will be applied, after grid and grip snapping. */
+    fun dragOffset(): Vec =
+        Ops.snapDrag(jump, pointIndex, selection, dragAnchor, dragDelta, if (snapGrid) Body.GRID else null, snapGrip)
     var canUndo by mutableStateOf(false); private set
     var canRedo by mutableStateOf(false); private set
 
     val point: Point get() = jump.points[pointIndex.coerceIn(0, jump.points.size - 1)]
 
     /** The current point, with the selection shifted by a drag that has not been dropped yet. */
-    fun shown(): Point = if (dragDelta == Vec.ZERO) point else Ops.move(jump, pointIndex, selection, dragDelta).points[pointIndex]
+    fun shown(): Point = if (dragDelta == Vec.ZERO) point else Ops.move(jump, pointIndex, selection, dragOffset()).points[pointIndex]
 
     fun apply(next: Jump) { history.push(next); sync() }
     fun undo() { history.undo(); sync() }

@@ -6,7 +6,7 @@ data class HandReport(val slotId: Int, val left: Boolean, val state: HandState, 
 
 object Grips {
     /** Places on [b] that another jumper's hand can hold. */
-    private fun holds(b: Pose, s: Stance): List<Vec> {
+    fun holds(b: Pose, s: Stance): List<Vec> {
         val legs = Body.legs(b, s)
         if (!Body.hasArms(s)) return legs
         return legs + listOf(Body.shoulder(b, s, true), Body.shoulder(b, s, false), Body.hand(b, s, true), Body.hand(b, s, false))

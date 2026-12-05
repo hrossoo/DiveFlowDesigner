@@ -1,10 +1,8 @@
 package com.rosso.formationlab.engine
 
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlin.math.tan
 
 enum class Block(val title: String, val fixedCount: Int? = null) {
@@ -14,12 +12,13 @@ enum class Block(val title: String, val fixedCount: Int? = null) {
 fun snapAngle(deg: Double, step: Double = 15.0): Double = normDeg((deg / step).roundToInt() * step)
 
 object Ops {
-    private val handF = 0.45 + Body.ARM * cos(PI / 4)
-    private val handR = 0.25 + Body.ARM * sin(PI / 4)
-
-    /** Belly-jumper layouts for the ready-made groups, centred on [c]. */
-    fun blockPoses(block: Block, n: Int, c: Vec = Vec.ZERO): List<Pose> {
+    /** Layouts for the ready-made groups, centred on [c], sized so neutral arms of that body position meet. */
+    fun blockPoses(block: Block, n: Int, c: Vec = Vec.ZERO, stance: Stance = Stance.BELLY): List<Pose> {
         val count = block.fixedCount ?: n
+        // Where a neutral right hand sits: metres forward and metres out to the side.
+        val hand = Body.hand(Pose(0, 0.0, 0.0), stance, left = false)
+        val handF = -hand.y
+        val handR = hand.x
         fun ring(r: Double, turn: Double) = (0 until count).map { i ->
             val th = 360.0 * i / count
             val p = c + Vec(0.0, -r).rotate(th)
@@ -46,8 +45,8 @@ object Ops {
         return jump.copy(slots = jump.slots + slots, points = points) to placed.map { it.slotId }
     }
 
-    fun addBlock(jump: Jump, block: Block, n: Int, c: Vec = Vec.ZERO): Pair<Jump, List<Int>> {
-        val (j, ids) = addPoses(jump, blockPoses(block, n, c))
+    fun addBlock(jump: Jump, block: Block, n: Int, c: Vec = Vec.ZERO, stance: Stance = Stance.BELLY): Pair<Jump, List<Int>> {
+        val (j, ids) = addPoses(jump, blockPoses(block, n, c, stance), stance)
         val set = ids.toSet()
         return j.copy(points = j.points.map { Grips.autoGrip(j, it, set) }) to ids
     }
@@ -65,6 +64,39 @@ object Ops {
 
     fun move(jump: Jump, index: Int, ids: Set<Int>, d: Vec): Jump =
         editPoses(jump, index, ids) { it.copy(x = it.x + d.x, y = it.y + d.y) }
+
+    /**
+     * Adjusts a drag so the result is tidy. With [grid], the jumper being held ([anchor]) lands on
+     * the nearest grid crossing. With [grip], if a hand ends up close to something it could hold
+     * (or someone else's hand ends up close to a dragged jumper), the dragged group shifts so the
+     * hand sits exactly on the grip. Returns the movement to apply instead of [d].
+     */
+    fun snapDrag(jump: Jump, index: Int, ids: Set<Int>, anchor: Int?, d: Vec, grid: Double?, grip: Boolean): Vec {
+        var out = d
+        val pt = jump.points[index]
+        if (grid != null && anchor != null) pt.pose(anchor)?.let { a ->
+            out = Vec(((a.x + d.x) / grid).roundToInt() * grid - a.x, ((a.y + d.y) / grid).roundToInt() * grid - a.y)
+        }
+        if (grip) {
+            val moved = move(jump, index, ids, out).points[index]
+            var best: Vec? = null
+            var bestLen = Body.DRAG_SNAP
+            fun consider(v: Vec) { if (v.len() < bestLen) { bestLen = v.len(); best = v } }
+            for (m in moved.poses.filter { it.slotId in ids }) for (o in moved.poses.filter { it.slotId !in ids }) {
+                val sm = jump.stanceOf(m.slotId); val so = jump.stanceOf(o.slotId)
+                if (Body.hasArms(sm)) for (left in listOf(true, false)) {
+                    val h = Body.hand(m, sm, left)
+                    Grips.holds(o, so).forEach { consider(it - h) }
+                }
+                if (Body.hasArms(so)) for (left in listOf(true, false)) {
+                    val h = Body.hand(o, so, left)
+                    Grips.holds(m, sm).forEach { consider(h - it) }
+                }
+            }
+            best?.let { out += it }
+        }
+        return out
+    }
 
     fun centroid(point: Point, ids: Set<Int>): Vec {
         val ps = point.poses.filter { it.slotId in ids }

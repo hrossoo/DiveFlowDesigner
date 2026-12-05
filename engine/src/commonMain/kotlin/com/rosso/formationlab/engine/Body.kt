@@ -48,6 +48,10 @@ object Body {
     const val MAX_ARM = 1.5
     const val GRIP_TOL = 0.18
     const val SNAP_RADIUS = 0.7
+    /** How close a dragged hand must come to a grip before the jumper jumps onto it. */
+    const val DRAG_SNAP = 0.3
+    /** Spacing of the snap grid, in metres. */
+    const val GRID = 0.25
     const val HIT_RADIUS = 0.6
 
     fun hasArms(s: Stance) = s == Stance.BELLY || s.vertical

@@ -223,4 +223,35 @@ class EngineTest {
         assertEquals("1.42", fixed(1.4249, 2)); assertEquals("1.30", fixed(1.3, 2)); assertEquals("0.07", fixed(0.069, 2))
         assertEquals("12", fixed(11.6, 0)); assertEquals("-0.50", fixed(-0.5, 2)); assertEquals("0.00", fixed(-0.001, 2))
     }
+
+    @Test
+    fun basesCloseTheirGripsInEveryBodyPosition() {
+        for (stance in listOf(Stance.BELLY, Stance.SIT, Stance.HEAD_DOWN)) for (n in listOf(4, 6, 10)) {
+            val j = Ops.addBlock(Jump(), Block.STAR, n, stance = stance).first
+            assertEquals(n, j.slots.size)
+            assertTrue(j.slots.all { it.stance == stance })
+            assertTrue(Grips.report(j, j.points[0]).all { it.state == HandState.GRIPPED }, "$n-way $stance base has open grips")
+        }
+    }
+
+    @Test
+    fun draggingSnapsToTheGridAndOntoGrips() {
+        val (j, _) = Ops.addPoses(Jump(), listOf(Pose(0, 0.0, 0.0), Pose(0, 5.0, 0.0)))
+        // Grid only: the held jumper lands on a quarter-metre crossing.
+        val g = Ops.snapDrag(j, 0, setOf(2), 2, Vec(0.11, -0.38), Body.GRID, grip = false)
+        assertEquals(5.0, 5.0 + g.x, 1e-9); assertEquals(-0.5, g.y, 1e-9)
+        // No snapping asked for: the drag is untouched.
+        assertEquals(Vec(0.11, -0.38), Ops.snapDrag(j, 0, setOf(2), 2, Vec(0.11, -0.38), null, grip = false))
+
+        // Grip: drop jumper 2 beside jumper 1, 12 cm short of the hands meeting; it closes the gap.
+        val handR = Body.hand(Pose(0, 0.0, 0.0), Stance.BELLY, false).x
+        val nearly = Vec(2 * handR + 0.12 - 5.0, 0.03)
+        val d = Ops.snapDrag(j, 0, setOf(2), 2, nearly, null, grip = true)
+        val after = Ops.move(j, 0, setOf(2), d)
+        val report = Grips.report(after, after.points[0])
+        assertEquals(HandState.GRIPPED, report.first { it.slotId == 2 && it.left }.state)
+        assertEquals(HandState.GRIPPED, report.first { it.slotId == 1 && !it.left }.state)
+        // Far from anyone, grip snapping changes nothing.
+        assertEquals(Vec(1.0, 3.0), Ops.snapDrag(j, 0, setOf(2), 2, Vec(1.0, 3.0), null, grip = true))
+    }
 }

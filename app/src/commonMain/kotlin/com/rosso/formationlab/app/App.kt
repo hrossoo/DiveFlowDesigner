@@ -1,5 +1,10 @@
 package com.rosso.formationlab.app
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -11,17 +16,19 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
@@ -32,13 +39,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rosso.formationlab.engine.Block
+import com.rosso.formationlab.engine.Grips
 import com.rosso.formationlab.engine.Jump
 import com.rosso.formationlab.engine.Ops
+import com.rosso.formationlab.engine.Point
+import com.rosso.formationlab.engine.Pose
+import com.rosso.formationlab.engine.Puzzler
+import com.rosso.formationlab.engine.Stance
+import com.rosso.formationlab.engine.Vec
 
 private enum class Screen { HOME, EDITOR, SLOTS, PLANES, PRESENT, BUILDER }
 
@@ -49,9 +64,21 @@ private enum class Screen { HOME, EDITOR, SLOTS, PLANES, PRESENT, BUILDER }
 @Composable
 fun App(incoming: String? = null, onIncomingHandled: () -> Unit = {}) {
     val scheme = if (isSystemInDarkTheme()) {
-        darkColorScheme(primary = Color(0xFF90CAF9), secondary = Color(0xFF80DEEA), tertiary = Color(0xFFFFCC80), background = Color(0xFF0E1620), surface = Color(0xFF0E1620))
+        darkColorScheme(
+            primary = Color(0xFF90CAF9), secondary = Color(0xFF80DEEA), tertiary = Color(0xFFFFCC80),
+            background = Color(0xFF0E1620), surface = Color(0xFF0E1620),
+            secondaryContainer = Color(0xFF1E3A5F), onSecondaryContainer = Color(0xFFD3E4FD),
+            surfaceVariant = Color(0xFF1F2A38), surfaceContainer = Color(0xFF151E2A),
+            surfaceContainerHigh = Color(0xFF18222F), surfaceContainerHighest = Color(0xFF1C2735),
+        )
     } else {
-        lightColorScheme(primary = Color(0xFF1565C0), secondary = Color(0xFF00838F), tertiary = Color(0xFFEF6C00), background = Color(0xFFF8FBFF), surface = Color(0xFFF8FBFF))
+        lightColorScheme(
+            primary = Color(0xFF1565C0), secondary = Color(0xFF00838F), tertiary = Color(0xFFEF6C00),
+            background = Color(0xFFF8FBFF), surface = Color(0xFFF8FBFF),
+            secondaryContainer = Color(0xFFD3E4FD), onSecondaryContainer = Color(0xFF0B2A4A),
+            surfaceVariant = Color(0xFFE3ECF7), surfaceContainer = Color(0xFFEEF3FA),
+            surfaceContainerHigh = Color(0xFFE9F0F9), surfaceContainerHighest = Color(0xFFE6EEF8),
+        )
     }
     MaterialTheme(colorScheme = scheme) { Root(incoming, onIncomingHandled) }
 }
@@ -88,40 +115,132 @@ private fun Root(incoming: String?, onIncomingHandled: () -> Unit) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+private const val SOURCE_URL = "https://github.com/hrossoo/DiveFlowDesigner"
+private const val SUPPORT_URL = "https://github.com/sponsors/hrossoo"
+
+/** A short three-point dive used for the moving preview on the front page. */
+private fun demoJump(): Jump {
+    val (base, ids) = Ops.addBlock(Jump(name = "Preview"), Block.STAR, 8)
+    fun point(layout: List<Pose>) = Grips.autoGrip(base, Point(poses = layout.mapIndexed { k, p -> p.copy(slotId = ids[k]) }))
+    val twoStars = point(Ops.blockPoses(Block.STAR, 4, Vec(-1.9, 0.0)) + Ops.blockPoses(Block.STAR, 4, Vec(1.9, 0.0)))
+    val donut = point(Ops.blockPoses(Block.DONUT, 8))
+    return Puzzler.solve(base.copy(points = listOf(base.points[0], twoStars, donut)))
+}
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HomeScreen(store: Store, onOpen: (String) -> Unit, onImport: (String) -> Unit, onBuilder: () -> Unit) {
     var entries by remember { mutableStateOf(store.list()) }
     var deleting by remember { mutableStateOf<Store.Entry?>(null) }
+    var baseSize by remember { mutableStateOf(4) }
+    var baseStance by remember { mutableStateOf(Stance.BELLY) }
     val pickFile = rememberFilePicker(onImport)
     val measurer = rememberTextMeasurer()
+    val links = LocalUriHandler.current
+    val dark = isSystemInDarkTheme()
+    val positions = listOf(Stance.BELLY to "Belly", Stance.SIT to "Head-up", Stance.HEAD_DOWN to "Head-down")
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Formation Lab") }) }) { pad ->
-        LazyColumn(Modifier.padding(pad).fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            item {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = { onOpen(store.create(Ops.addBlock(Jump(name = "New jump"), Block.STAR, 4).first)) }) { Text("New jump") }
-                    TextButton(onClick = onBuilder) { Text("Dive builder") }
-                    TextButton(onClick = pickFile) { Text("Open file") }
+    Scaffold { pad ->
+        Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(Modifier.widthIn(max = 760.dp).fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                item {
+                    Column(Modifier.padding(top = 16.dp)) {
+                        Text("Formation Lab", style = MaterialTheme.typography.headlineLarge)
+                        Text(
+                            "Plan your next skydive: build the formation, sequence the points, load the plane and brief the team.",
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
                 }
-            }
-            if (entries.isEmpty()) item { Text("No jumps yet. Start a new jump, or draw one from a dive pool.", Modifier.padding(12.dp)) }
-            items(entries, key = { it.id }) { e ->
-                Card(Modifier.fillMaxWidth().clickable { onOpen(e.id) }) {
-                    Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Canvas(Modifier.size(64.dp)) {
-                            drawRect(Color.White)
-                            drawFormation(e.jump, e.jump.points[0], fitView(e.jump, listOf(e.jump.points[0]), size.width, size.height), measurer)
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        val demo = remember { demoJump() }
+                        // Loops through the demo dive: hold each point, then fly to the next.
+                        val beat by rememberInfiniteTransition().animateFloat(
+                            0f, demo.points.size.toFloat(), infiniteRepeatable(tween(demo.points.size * 3200, easing = LinearEasing)),
+                        )
+                        Canvas(Modifier.fillMaxWidth().height(230.dp).clip(MaterialTheme.shapes.medium)) {
+                            val view = fitView(demo, demo.points, size.width, size.height)
+                            val i = beat.toInt().coerceIn(0, demo.points.size - 1)
+                            val move = ((beat - i - 0.4f) / 0.6f).coerceIn(0f, 1f)
+                            val eased = move * move * (3 - 2 * move)
+                            drawBackdrop(view, dark)
+                            drawFormation(
+                                demo, Ops.interpolate(demo.points[i], demo.points[(i + 1) % demo.points.size], eased.toDouble()), view, measurer,
+                                ink = if (dark) Color.White else Color.Black,
+                            )
                         }
-                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text(e.jump.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${e.jump.slots.size} jumpers, ${e.jump.points.size} point(s)", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("Start a jump", style = MaterialTheme.typography.titleLarge)
+                            Text("Pick a base and how the group flies. You can add, move and re-slot everyone afterwards.", style = MaterialTheme.typography.bodyMedium)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                listOf(4, 6, 10).forEach { n -> FilterChip(baseSize == n, { baseSize = n }, { Text("$n-way base") }) }
+                            }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                positions.forEach { (st, name) -> FilterChip(baseStance == st, { baseStance = st }, { Text(name) }) }
+                            }
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
+                                Button(onClick = {
+                                    val name = "$baseSize-way ${positions.first { it.first == baseStance }.second.lowercase()}"
+                                    onOpen(store.create(Ops.addBlock(Jump(name = name), Block.STAR, baseSize, stance = baseStance).first))
+                                }) { Text("Create jump") }
+                                TextButton(onClick = onBuilder) { Text("Draw a dive from a pool") }
+                                TextButton(onClick = pickFile) { Text("Open a jump file") }
+                            }
                         }
-                        TextButton(onClick = { deleting = e }) { Text("Delete") }
+                    }
+                }
+                if (entries.isNotEmpty()) item { Text("Your jumps", style = MaterialTheme.typography.titleLarge) }
+                items(entries, key = { it.id }) { e ->
+                    Card(Modifier.fillMaxWidth().clickable { onOpen(e.id) }) {
+                        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Canvas(Modifier.size(64.dp).clip(MaterialTheme.shapes.small)) {
+                                drawRect(Color.White)
+                                drawFormation(e.jump, e.jump.points[0], fitView(e.jump, listOf(e.jump.points[0]), size.width, size.height), measurer)
+                            }
+                            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                Text(e.jump.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${e.jump.slots.size} jumpers, ${e.jump.points.size} point(s)", style = MaterialTheme.typography.bodySmall)
+                            }
+                            TextButton(onClick = { deleting = e }) { Text("Delete") }
+                        }
+                    }
+                }
+                item { Text("What you can do", style = MaterialTheme.typography.titleLarge) }
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(
+                            "Build formations" to "Drag jumpers into place or drop in a ready-made star, donut, diamond, zipper or line. Hands turn green when a grip closes. Belly, head-up, head-down, wingsuit and canopy flyers can share one picture.",
+                            "Sequence the dive" to "Add points, play the moves between them, and let the puzzler re-slot people so everyone flies the shortest way.",
+                            "Load the plane" to "Pick the aircraft, compare door sizes side by side, and seat the load so the right people are by the door.",
+                            "Brief and share" to "Present full screen with a clicker, export pictures and a PDF dive manual, and send the jump file to your team.",
+                        ).forEach { (title, text) ->
+                            Card(Modifier.fillMaxWidth()) {
+                                Column(Modifier.padding(14.dp)) {
+                                    Text(title, style = MaterialTheme.typography.titleMedium)
+                                    Text(text, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                    }
+                }
+                item {
+                    Column(Modifier.padding(bottom = 24.dp)) {
+                        Text(
+                            "Free and open source (GPL-3.0). Your jumps stay on this device: no account, no ads, nothing sent to a server.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            TextButton(onClick = { links.openUri(SOURCE_URL) }) { Text("Source code") }
+                            TextButton(onClick = { links.openUri(SUPPORT_URL) }) { Text("Support the project") }
+                        }
                     }
                 }
             }
-            item { Box(Modifier.size(24.dp)) }
         }
     }
     deleting?.let { e ->
