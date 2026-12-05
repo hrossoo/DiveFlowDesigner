@@ -1,0 +1,99 @@
+package com.rosso.formationlab.engine
+
+import kotlinx.serialization.Serializable
+
+/** Body position of a jumper, which decides the top-down footprint and whether they take grips. */
+@Serializable
+enum class Stance(val title: String) {
+    BELLY("Belly"),
+    SIT("Head-up (sit)"),
+    STAND("Head-up (stand)"),
+    HEAD_DOWN("Head-down"),
+    WINGSUIT("Wingsuit"),
+    CRW("Canopy (CRW)");
+
+    /** Flying upright or inverted: seen from above as a compact round shape rather than a full body. */
+    val vertical get() = this == SIT || this == STAND || this == HEAD_DOWN
+}
+
+/** One position in the dive. A slot exists in every point; a person and an aircraft can be attached. */
+@Serializable
+data class Slot(
+    val id: Int,
+    val color: Int,
+    val stance: Stance = Stance.BELLY,
+    val personId: Int? = null,
+    val aircraftId: Int? = null,
+    /** Which seat of its plane the jumper sits in (see [Seating]); null if not seated yet. */
+    val seat: Int? = null,
+)
+
+/**
+ * Where a slot is in one point. Units are metres; heading is degrees clockwise from "up".
+ * Arm length is a scale on the neutral arm; arm angle is degrees outward from straight ahead.
+ */
+@Serializable
+data class Pose(
+    val slotId: Int,
+    val x: Double,
+    val y: Double,
+    val heading: Double = 0.0,
+    val leftArm: Double = 1.0,
+    val rightArm: Double = 1.0,
+    val leftAngle: Double = 45.0,
+    val rightAngle: Double = 45.0,
+)
+
+@Serializable
+data class Point(val name: String = "", val poses: List<Pose> = emptyList()) {
+    fun pose(slotId: Int): Pose? = poses.firstOrNull { it.slotId == slotId }
+}
+
+@Serializable
+data class Person(val id: Int, val name: String)
+
+enum class DoorSide(val title: String) { LEFT("Left side"), RIGHT("Right side"), TAIL("Tail ramp") }
+
+/**
+ * A plane on the jump. The door is the opening jumpers exit through, in metres. Seating is a grid:
+ * [abreast] jumpers across, rows running from the front (row 0) to the back. [doorAt] is how far
+ * back the door sits along the cabin, from 0 (front) to 1 (rear).
+ */
+@Serializable
+data class Aircraft(
+    val id: Int,
+    val name: String,
+    val capacity: Int,
+    val lead: Boolean = false,
+    val doorWidth: Double = 1.2,
+    val doorHeight: Double = 1.2,
+    val abreast: Int = 2,
+    val doorSide: DoorSide = DoorSide.LEFT,
+    val doorAt: Double = 1.0,
+)
+
+@Serializable
+data class Jump(
+    val format: Int = 1,
+    val name: String = "Untitled",
+    val slots: List<Slot> = emptyList(),
+    val points: List<Point> = listOf(Point()),
+    val roster: List<Person> = emptyList(),
+    val aircraft: List<Aircraft> = emptyList(),
+    val tunnelFt: Double? = null,
+) {
+    fun slot(id: Int): Slot? = slots.firstOrNull { it.id == id }
+    fun stanceOf(id: Int): Stance = slot(id)?.stance ?: Stance.BELLY
+    fun person(id: Int?): Person? = roster.firstOrNull { it.id == id }
+
+    /** Short text drawn on the jumper: the slot number. */
+    fun number(slotId: Int): String = slotId.toString()
+
+    /** Name for lists and manifests: the assigned person, or "Slot n". */
+    fun label(slotId: Int): String = person(slot(slotId)?.personId)?.name ?: "Slot $slotId"
+}
+
+val PALETTE: List<Int> = listOf(
+    0xFFE53935, 0xFF1E88E5, 0xFF43A047, 0xFFFDD835, 0xFF8E24AA, 0xFFFB8C00,
+    0xFF00ACC1, 0xFFD81B60, 0xFF6D4C41, 0xFF546E7A, 0xFF7CB342, 0xFF3949AB,
+).map { it.toInt() }

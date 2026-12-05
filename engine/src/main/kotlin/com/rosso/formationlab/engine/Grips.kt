@@ -1,0 +1,76 @@
+package com.rosso.formationlab.engine
+
+enum class HandState { GRIPPED, REACHABLE, FREE }
+
+data class HandReport(val slotId: Int, val left: Boolean, val state: HandState, val hand: Vec)
+
+object Grips {
+    /** Places on [b] that another jumper's hand can hold. */
+    private fun holds(b: Pose, s: Stance): List<Vec> {
+        val legs = Body.legs(b, s)
+        if (!Body.hasArms(s)) return legs
+        return legs + listOf(Body.shoulder(b, s, true), Body.shoulder(b, s, false), Body.hand(b, s, true), Body.hand(b, s, false))
+    }
+
+    /**
+     * Places hand ([a], [left]) could go to take a grip: legs and shoulders of others, plus the
+     * midpoint between two shoulders for a hand-to-hand grip (both jumpers pick the same midpoint).
+     */
+    private fun candidates(a: Pose, sa: Stance, left: Boolean, point: Point, jump: Jump): List<Vec> {
+        val sh = Body.shoulder(a, sa, left)
+        val out = ArrayList<Vec>()
+        for (b in point.poses) {
+            if (b.slotId == a.slotId) continue
+            val sb = jump.stanceOf(b.slotId)
+            out += Body.legs(b, sb)
+            if (Body.hasArms(sb)) {
+                for (side in listOf(true, false)) {
+                    val other = Body.shoulder(b, sb, side)
+                    out += other
+                    val mid = (sh + other) * 0.5
+                    if (Body.reach(b, sb, side, mid).ok) out += mid
+                }
+            }
+        }
+        return out.filter { Body.reach(a, sa, left, it).ok }
+    }
+
+    /** Moves each hand of the given slots (all slots if null) onto the nearest grip it can reach. */
+    fun autoGrip(jump: Jump, point: Point, ids: Set<Int>? = null): Point = point.copy(
+        poses = point.poses.map { a ->
+            val s = jump.stanceOf(a.slotId)
+            if ((ids != null && a.slotId !in ids) || !Body.hasArms(s)) return@map a
+            var p = a
+            for (left in listOf(true, false)) {
+                val cur = Body.hand(a, s, left)
+                val best = candidates(a, s, left, point, jump).minByOrNull { (it - cur).len() }
+                if (best != null && (best - cur).len() <= Body.SNAP_RADIUS) {
+                    p = Body.withHand(p, left, Body.reach(a, s, left, best))
+                }
+            }
+            p
+        }
+    )
+
+    /** For every hand: holding something, able to close the gap, or out of reach of everyone. */
+    fun report(jump: Jump, point: Point): List<HandReport> {
+        val out = ArrayList<HandReport>()
+        for (a in point.poses) {
+            val s = jump.stanceOf(a.slotId)
+            if (!Body.hasArms(s)) continue
+            for (left in listOf(true, false)) {
+                val hand = Body.hand(a, s, left)
+                val gripped = point.poses.any { b ->
+                    b.slotId != a.slotId && holds(b, jump.stanceOf(b.slotId)).any { (it - hand).len() <= Body.GRIP_TOL }
+                }
+                val state = when {
+                    gripped -> HandState.GRIPPED
+                    candidates(a, s, left, point, jump).isNotEmpty() -> HandState.REACHABLE
+                    else -> HandState.FREE
+                }
+                out += HandReport(a.slotId, left, state, hand)
+            }
+        }
+        return out
+    }
+}

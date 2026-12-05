@@ -1,0 +1,263 @@
+package com.rosso.formationlab.app
+
+import android.graphics.Paint
+import android.graphics.Typeface
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import com.rosso.formationlab.engine.Body
+import com.rosso.formationlab.engine.HandReport
+import com.rosso.formationlab.engine.HandState
+import com.rosso.formationlab.engine.Jump
+import com.rosso.formationlab.engine.Point
+import com.rosso.formationlab.engine.Pose
+import com.rosso.formationlab.engine.Space
+import com.rosso.formationlab.engine.Stance
+import com.rosso.formationlab.engine.Vec
+import kotlin.math.ceil
+import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.min
+
+/** Maps metres to pixels: [scale] pixels per metre, with the world origin at ([cx], [cy]). */
+data class ViewPort(val scale: Float, val cx: Float, val cy: Float) {
+    fun screen(v: Vec) = Offset(cx + (v.x * scale).toFloat(), cy + (v.y * scale).toFloat())
+    fun world(o: Offset) = Vec(((o.x - cx) / scale).toDouble(), ((o.y - cy) / scale).toDouble())
+}
+
+/** A view that shows every jumper in every given point (and the tunnel, if one is set). */
+fun fitView(jump: Jump, points: List<Point>, w: Float, h: Float): ViewPort {
+    var minX = -1.5; var maxX = 1.5; var minY = -1.5; var maxY = 1.5
+    for (pt in points) for (p in pt.poses) for (v in Body.extent(p, jump.stanceOf(p.slotId))) {
+        minX = min(minX, v.x); maxX = max(maxX, v.x); minY = min(minY, v.y); maxY = max(maxY, v.y)
+    }
+    jump.tunnelFt?.let { val r = it * Space.FT / 2; minX = min(minX, -r); maxX = max(maxX, r); minY = min(minY, -r); maxY = max(maxY, r) }
+    val pad = 0.5
+    val scale = min(w / (maxX - minX + 2 * pad), h / (maxY - minY + 2 * pad)).toFloat()
+    return ViewPort(scale, w / 2 - ((minX + maxX) / 2 * scale).toFloat(), h / 2 - ((minY + maxY) / 2 * scale).toFloat())
+}
+
+private val labelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    textAlign = Paint.Align.CENTER
+    typeface = Typeface.DEFAULT_BOLD
+}
+
+private fun shade(c: Color, k: Float) = Color(c.red * k, c.green * k, c.blue * k, c.alpha)
+private fun tint(c: Color, k: Float) = Color(c.red + (1 - c.red) * k, c.green + (1 - c.green) * k, c.blue + (1 - c.blue) * k, c.alpha)
+
+private val HELMET = Color(0xFF263238)
+private val GLOVE = Color(0xFFECEFF1)
+private val BOOT = Color(0xFF37474F)
+val ACCENT = Color(0xFF1976D2)
+
+/** A piece of a jumper figure: a rounded bar from [a] to [b] ([w] metres wide), or a disc when a == b. */
+private class Part(val a: Vec, val b: Vec, val w: Double, val color: Color)
+
+private fun disc(c: Vec, r: Double, color: Color) = Part(c, c, 2 * r, color)
+
+/** Sky backdrop with a one-metre grid and a mark at the centre of the formation space. */
+fun DrawScope.drawBackdrop(vp: ViewPort, dark: Boolean) {
+    drawRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF0A1420), Color(0xFF172A40)) else listOf(Color(0xFFD6E8FA), Color(0xFFF8FBFF))))
+    val line = if (dark) Color.White.copy(alpha = 0.06f) else Color(0xFF1565C0).copy(alpha = 0.07f)
+    if (vp.scale >= 14f) {
+        val tl = vp.world(Offset.Zero)
+        val br = vp.world(Offset(size.width, size.height))
+        for (x in ceil(tl.x).toInt()..floor(br.x).toInt()) drawLine(line, vp.screen(Vec(x.toDouble(), tl.y)), vp.screen(Vec(x.toDouble(), br.y)), 1f)
+        for (y in ceil(tl.y).toInt()..floor(br.y).toInt()) drawLine(line, vp.screen(Vec(tl.x, y.toDouble())), vp.screen(Vec(br.x, y.toDouble())), 1f)
+    }
+}
+
+private fun figure(p: Pose, st: Stance, suit: Color): List<Part> {
+    val limb = shade(suit, 0.86f)
+    val parts = ArrayList<Part>()
+    fun bar(a: Vec, b: Vec, w: Double, c: Color) { parts += Part(a, b, w, c) }
+    fun arms() {
+        for (left in listOf(true, false)) {
+            val sh = Body.shoulder(p, st, left)
+            val hand = Body.hand(p, st, left)
+            val v = hand - sh
+            val d = v.len()
+            // Bend the elbow back a little; less when the arm is at full stretch.
+            var perp = if (d > 1e-6) Vec(-v.y, v.x) * (1 / d) else Vec.ZERO
+            if (perp.dot(Body.fwd(p)) > 0) perp *= -1.0
+            val elbow = (sh + hand) * 0.5 + perp * (0.16 * (1 - d / (Body.ARM * Body.MAX_ARM)).coerceIn(0.0, 1.0))
+            bar(sh, elbow, 0.15, limb); bar(elbow, hand, 0.13, limb)
+            parts += disc(hand, 0.075, GLOVE)
+        }
+    }
+    when (st) {
+        Stance.BELLY -> {
+            val legs = Body.legs(p, st)
+            for (k in 0..1) {
+                val knee = legs[2 * k]; val ankle = legs[2 * k + 1]
+                val shin = ankle - knee
+                bar(Body.at(p, -0.28, if (k == 0) -0.13 else 0.13), knee, 0.18, limb)
+                bar(knee, ankle, 0.16, limb)
+                bar(ankle, ankle + shin * (0.13 / shin.len()), 0.14, BOOT)
+            }
+            arms()
+            bar(Body.at(p, 0.4, -0.17), Body.at(p, 0.4, 0.17), 0.2, suit)
+            bar(Body.at(p, 0.36, 0.0), Body.at(p, -0.3, 0.0), 0.44, suit)
+            parts += disc(Body.at(p, 0.68, 0.0), 0.15, HELMET)
+        }
+        Stance.SIT -> {
+            for (r in listOf(-1.0, 1.0)) {
+                bar(Body.at(p, 0.05, 0.13 * r), Body.at(p, 0.4, 0.18 * r), 0.18, limb)
+                parts += disc(Body.at(p, 0.43, 0.18 * r), 0.085, BOOT)
+            }
+            arms()
+            bar(Body.at(p, 0.0, -0.2), Body.at(p, 0.0, 0.2), 0.3, suit)
+            parts += disc(Body.pos(p), 0.25, suit)
+        }
+        Stance.STAND -> {
+            for (r in listOf(-1.0, 1.0)) parts += disc(Body.at(p, 0.22, 0.1 * r), 0.075, BOOT)
+            arms()
+            bar(Body.at(p, 0.0, -0.2), Body.at(p, 0.0, 0.2), 0.3, suit)
+            parts += disc(Body.pos(p), 0.25, suit)
+        }
+        Stance.HEAD_DOWN -> {
+            arms()
+            bar(Body.at(p, 0.0, -0.2), Body.at(p, 0.0, 0.2), 0.3, limb)
+            parts += disc(Body.pos(p), 0.25, suit)
+        }
+        else -> Unit
+    }
+    return parts
+}
+
+fun DrawScope.drawFormation(
+    jump: Jump,
+    point: Point,
+    vp: ViewPort,
+    selection: Set<Int> = emptySet(),
+    grips: List<HandReport> = emptyList(),
+    ink: Color = Color.Black,
+    names: Boolean = false,
+) {
+    val s = vp.scale
+    val origin = vp.screen(Vec.ZERO)
+    jump.tunnelFt?.let { ft ->
+        val fits = Space.fitsTunnel(jump, point, ft)
+        val c = if (fits) ACCENT else Color(0xFFE53935)
+        val r = (ft * Space.FT / 2 * s).toFloat()
+        drawCircle(c.copy(alpha = 0.07f), r, origin)
+        drawCircle(c.copy(alpha = 0.8f), r, origin, style = Stroke(max(3f, s * 0.06f)))
+    }
+    drawCircle(ink.copy(alpha = 0.25f), 0.12f * s, origin, style = Stroke(1.5f))
+    drawLine(ink.copy(alpha = 0.25f), vp.screen(Vec(-0.25, 0.0)), vp.screen(Vec(0.25, 0.0)), 1.5f)
+    drawLine(ink.copy(alpha = 0.25f), vp.screen(Vec(0.0, -0.25)), vp.screen(Vec(0.0, 0.25)), 1.5f)
+
+    val edge = max(2f, 0.045f * s)
+    val drop = Offset(0.05f * s, 0.08f * s)
+
+    for (p in point.poses) {
+        val slot = jump.slot(p.slotId) ?: continue
+        val st = slot.stance
+        val suit = Color(slot.color)
+        val dark = shade(suit, 0.45f)
+        val centre = vp.screen(Body.pos(p))
+        var labelAt = centre
+        var labelSize = 0.3f
+
+        if (p.slotId in selection) {
+            val r = (if (st.vertical) 0.75f else 1.08f) * s
+            drawCircle(ACCENT.copy(alpha = 0.12f), r, centre)
+            drawCircle(ACCENT, r, centre, style = Stroke(max(2.5f, s * 0.045f), pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.16f * s, 0.11f * s))))
+        }
+
+        if (st == Stance.WINGSUIT || st == Stance.CRW) {
+            val pts = Body.outline(p, st).map { vp.screen(it) }
+            fun shape(o: Offset) = Path().apply {
+                moveTo(pts[0].x + o.x, pts[0].y + o.y)
+                if (st == Stance.CRW) pts.drop(1).forEach { lineTo(it.x + o.x, it.y + o.y) } else {
+                    // Wingsuit: swept arm wings, and a leg wing with a shallow notch between the feet.
+                    fun curve(f: Double, r: Double, to: Offset) { val c = vp.screen(Body.at(p, f, r)); quadraticBezierTo(c.x + o.x, c.y + o.y, to.x + o.x, to.y + o.y) }
+                    curve(0.7, 0.45, pts[1]); curve(-0.25, 0.5, pts[2]); curve(-0.6, 0.0, pts[3]); curve(-0.25, -0.5, pts[4]); curve(0.7, -0.45, pts[0])
+                }
+                close()
+            }
+            drawPath(shape(drop), Color.Black.copy(alpha = 0.16f))
+            drawPath(shape(Offset.Zero), Brush.linearGradient(listOf(tint(suit, 0.25f), shade(suit, 0.8f)), pts[0], pts[2]))
+            drawPath(shape(Offset.Zero), dark, style = Stroke(edge))
+            if (st == Stance.CRW) {
+                for (i in 1..6) { val r = -1.5 + 3.0 * i / 7; drawLine(dark.copy(alpha = 0.55f), vp.screen(Body.at(p, 0.6, r)), vp.screen(Body.at(p, -0.6, r)), max(1f, s * 0.02f)) }
+                drawLine(dark, vp.screen(Body.at(p, 0.6, -0.9)), vp.screen(Body.at(p, 1.0, 0.0)), max(1f, s * 0.015f))
+                drawLine(dark, vp.screen(Body.at(p, 0.6, 0.9)), vp.screen(Body.at(p, 1.0, 0.0)), max(1f, s * 0.015f))
+                drawCircle(dark, 0.13f * s + edge, vp.screen(Body.at(p, 1.0, 0.0)))
+                drawCircle(HELMET, 0.13f * s, vp.screen(Body.at(p, 1.0, 0.0)))
+            } else {
+                drawLine(shade(suit, 0.7f), vp.screen(Body.at(p, 0.5, 0.0)), vp.screen(Body.at(p, -0.55, 0.0)), 0.3f * s, StrokeCap.Round)
+                drawCircle(dark, 0.14f * s + edge / 2, vp.screen(Body.at(p, 0.62, 0.0)))
+                drawCircle(HELMET, 0.14f * s, vp.screen(Body.at(p, 0.62, 0.0)))
+                labelAt = vp.screen(Body.at(p, 0.0, 0.0))
+            }
+        } else {
+            val parts = figure(p, st, suit)
+            fun pass(o: Offset, grow: Float, color: (Color) -> Color) {
+                for (q in parts) {
+                    val a = vp.screen(q.a) + o
+                    val w = (q.w * s).toFloat() + grow
+                    if (q.a == q.b) drawCircle(color(q.color), w / 2, a) else drawLine(color(q.color), a, vp.screen(q.b) + o, w, StrokeCap.Round)
+                }
+            }
+            pass(drop, edge, { Color.Black.copy(alpha = 0.14f) })
+            pass(Offset.Zero, 2 * edge, { if (it == suit || it == shade(suit, 0.86f)) dark else shade(it, 0.5f) })
+            pass(Offset.Zero, 0f, { it })
+
+            // Rig on the back, helmet shine, and what tells head-up from head-down.
+            when (st) {
+                Stance.BELLY -> {
+                    drawLine(tint(suit, 0.22f), vp.screen(Body.at(p, 0.34, -0.1)), vp.screen(Body.at(p, -0.24, -0.1)), 0.1f * s, StrokeCap.Round)
+                    drawLine(shade(suit, 0.5f), vp.screen(Body.at(p, 0.3, 0.0)), vp.screen(Body.at(p, -0.14, 0.0)), 0.28f * s, StrokeCap.Round)
+                    drawCircle(Color.White.copy(alpha = 0.3f), 0.05f * s, vp.screen(Body.at(p, 0.72, -0.05)))
+                    labelAt = vp.screen(Body.at(p, 0.08, 0.0))
+                    labelSize = 0.26f
+                }
+                Stance.HEAD_DOWN -> {
+                    for (r in listOf(-1.0, 1.0)) {
+                        val a = vp.screen(Body.at(p, -0.04, 0.2 * r)); val b = vp.screen(Body.at(p, 0.16, 0.2 * r))
+                        drawLine(shade(BOOT, 0.5f), a, b, 0.11f * s + edge, StrokeCap.Round)
+                        drawLine(BOOT, a, b, 0.11f * s, StrokeCap.Round)
+                    }
+                    drawCircle(ink.copy(alpha = 0.7f), 0.42f * s, centre, style = Stroke(max(1.5f, s * 0.03f)))
+                    labelSize = 0.22f
+                }
+                else -> {
+                    drawLine(shade(suit, 0.5f), vp.screen(Body.at(p, -0.17, -0.1)), vp.screen(Body.at(p, -0.17, 0.1)), 0.14f * s, StrokeCap.Round)
+                    drawCircle(shade(HELMET, 0.5f), 0.17f * s + edge / 2, centre)
+                    drawCircle(HELMET, 0.17f * s, centre)
+                    drawCircle(Color.White.copy(alpha = 0.3f), 0.05f * s, vp.screen(Body.at(p, 0.06, -0.06)))
+                    labelSize = 0.22f
+                }
+            }
+        }
+
+        val label = if (names) jump.person(slot.personId)?.name?.take(10) ?: jump.number(p.slotId) else jump.number(p.slotId)
+        val size = (if (label.length > 3) labelSize * 0.7f else labelSize) * s
+        if (size >= 7f) drawIntoCanvas {
+            labelPaint.textSize = size
+            labelPaint.color = android.graphics.Color.WHITE
+            labelPaint.setShadowLayer(size * 0.18f, 0f, 0f, android.graphics.Color.BLACK)
+            it.nativeCanvas.drawText(label, labelAt.x, labelAt.y + size * 0.35f, labelPaint)
+        }
+    }
+
+    for (g in grips) {
+        val c = when (g.state) {
+            HandState.GRIPPED -> Color(0xFF2E9E4F)
+            HandState.REACHABLE -> Color(0xFFFFA000)
+            HandState.FREE -> continue
+        }
+        val at = vp.screen(g.hand)
+        val r = max(4f, 0.085f * s)
+        drawCircle(Color.White, r, at)
+        drawCircle(c, r * 0.68f, at)
+    }
+}
