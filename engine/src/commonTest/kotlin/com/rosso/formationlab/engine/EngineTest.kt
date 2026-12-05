@@ -273,7 +273,7 @@ class EngineTest {
 
     @Test
     fun jumpLinksRoundTripAndStayShort() {
-        var j = Ops.addPoint(Ops.addBlock(Jump(name = "Sunset 4-way", load = "Load 7", tunnelFt = 14.0), Block.STAR, 4).first, 0)
+        var j = Ops.addPoint(Ops.addBlock(Jump(name = "Sunset 4-way", load = "Load 7", tunnelFt = 14.0, defaultStance = Stance.HEAD_DOWN), Block.STAR, 4).first, 0)
         j = Ops.rotate(Ops.move(j, 1, setOf(2), Vec(1.234, -0.567)), 1, setOf(1, 2, 3, 4), 33.3)
         j = Manifest.assignPerson(Manifest.setRoster(j, "Ana\nBo"), 2, 1)
         j = Seating.autoSeat(Manifest.assignAircraft(Manifest.addAircraft(j, Planes.TYPES[0]), setOf(1, 2), 1), 1)
@@ -290,5 +290,16 @@ class EngineTest {
         }
         assertTrue(runCatching { JumpLink.decode("not a link!") }.isFailure)
         assertTrue(runCatching { JumpLink.decode("AAAA") }.isFailure)
+    }
+
+    @Test
+    fun linksMadeByVersion03StillOpen() {
+        // A real link produced by release 0.3, before jumps carried a default body position.
+        val old = "AQs0LXdheSBiZWxseQAAAAAEAZWb1gEAAAAAArXciw4AAAAAA_H-4gsAAAAABJWfEQAAAAACAAQBALUCkBxkZFpaArYCAIcOZGRaWgMAtgIAZGRaWgS1AgCIDmRkWloABAHaAdkBixVkZFpaAtoB2gGDB2RkWloD2QHaAYQHZGRaWgTZAdkBjBVkZFpa"
+        val j = JumpLink.decode(old)
+        assertEquals("4-way belly", j.name)
+        assertEquals(4, j.slots.size); assertEquals(2, j.points.size)
+        assertEquals(Stance.BELLY, j.defaultStance)
+        assertEquals(j.defaultStance, JumpFile.decode("""{"name":"x","points":[{"poses":[]}]}""").defaultStance) // old files too
     }
 }

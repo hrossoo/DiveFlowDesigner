@@ -83,6 +83,8 @@ data class Jump(
     val tunnelFt: Double? = null,
     /** Which load this jump is on, e.g. "Load 3" or "10:40". Jumps sharing a load are checked for people booked twice. */
     val load: String = "",
+    /** How this jump is flown. New jumpers and groups are added in this body position. */
+    val defaultStance: Stance = Stance.BELLY,
 ) {
     fun slot(id: Int): Slot? = slots.firstOrNull { it.id == id }
     fun stanceOf(id: Int): Stance = slot(id)?.stance ?: Stance.BELLY

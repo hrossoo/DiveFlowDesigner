@@ -51,6 +51,7 @@ object JumpLink {
                 w.uint(scaled(p.leftArm, 100)); w.uint(scaled(p.rightArm, 100)); w.int(scaled(p.leftAngle, 1)); w.int(scaled(p.rightAngle, 1))
             }
         }
+        w.uint(jump.defaultStance.ordinal)
         return base64(w.bytes.toByteArray())
     }
 
@@ -71,7 +72,9 @@ object JumpLink {
             })
         }
         require(points.isNotEmpty()) { "A jump needs at least one point" }
-        return Jump(name = name, slots = slots, points = points, roster = roster, aircraft = aircraft, tunnelFt = tunnel, load = load)
+        // Added later; links made before it existed simply end here.
+        val stance = if (r.at < r.data.size) Stance.entries[r.uint()] else Stance.BELLY
+        return Jump(name = name, slots = slots, points = points, roster = roster, aircraft = aircraft, tunnelFt = tunnel, load = load, defaultStance = stance)
     }
 
     private fun base64(data: ByteArray): String = buildString {

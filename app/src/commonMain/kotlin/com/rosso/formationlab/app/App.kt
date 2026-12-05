@@ -176,7 +176,7 @@ private fun HomeScreen(store: Store, onOpen: (String) -> Unit, onImport: (String
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Start a jump", style = MaterialTheme.typography.titleLarge)
-                            Text("Pick a base and how the group flies. You can add, move and re-slot everyone afterwards.", style = MaterialTheme.typography.bodyMedium)
+                            Text("Pick a base and how the group flies. Jumpers you add later start in the same body position.", style = MaterialTheme.typography.bodyMedium)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 listOf(4, 6, 10).forEach { n -> FilterChip(baseSize == n, { baseSize = n }, { Text("$n-way base") }) }
                             }
@@ -186,7 +186,7 @@ private fun HomeScreen(store: Store, onOpen: (String) -> Unit, onImport: (String
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
                                 Button(onClick = {
                                     val name = "$baseSize-way ${positions.first { it.first == baseStance }.second.lowercase()}"
-                                    onOpen(store.create(Ops.addBlock(Jump(name = name), Block.STAR, baseSize, stance = baseStance).first))
+                                    onOpen(store.create(Ops.addBlock(Jump(name = name, defaultStance = baseStance), Block.STAR, baseSize, stance = baseStance).first))
                                 }) { Text("Create jump") }
                                 TextButton(onClick = onBuilder) { Text("Draw a dive from a pool") }
                                 TextButton(onClick = pickFile) { Text("Open a jump file") }
