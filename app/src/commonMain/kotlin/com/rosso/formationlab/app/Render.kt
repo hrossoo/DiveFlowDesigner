@@ -182,25 +182,47 @@ fun DrawScope.drawFormation(
         if (!Body.hasArms(st)) {
             // Wingsuits and canopies are drawn as a wing shape.
             val pts = Body.outline(p, st).map { vp.screen(it) }
+            fun at(fw: Double, r: Double) = vp.screen(Body.at(p, fw, r))
+            // A canopy is an arch: its two long edges bow away from the pilot, a little more in the
+            // middle than at the tips. [bow] is how far, in metres.
+            val bow = if (st == Stance.CRW) 0.32 else 0.14
+            fun edge(a: Offset, b: Offset, forward: Double): Offset {
+                // Control point for a curve from a to b that bulges [forward] metres toward the canopy's front.
+                val mid = Offset((a.x + b.x) / 2, (a.y + b.y) / 2)
+                val push = vp.screen(Body.at(p, 2 * forward, 0.0)) - vp.screen(Body.at(p, 0.0, 0.0))
+                return mid + push
+            }
             fun shape(o: Offset) = Path().apply {
                 moveTo(pts[0].x + o.x, pts[0].y + o.y)
-                if (st != Stance.WINGSUIT) pts.drop(1).forEach { lineTo(it.x + o.x, it.y + o.y) } else {
+                if (st != Stance.WINGSUIT) {
+                    val top = edge(pts[0], pts[1], bow); val bottom = edge(pts[2], pts[3], bow)
+                    quadraticBezierTo(top.x + o.x, top.y + o.y, pts[1].x + o.x, pts[1].y + o.y)
+                    lineTo(pts[2].x + o.x, pts[2].y + o.y)
+                    quadraticBezierTo(bottom.x + o.x, bottom.y + o.y, pts[3].x + o.x, pts[3].y + o.y)
+                } else {
                     // Wingsuit: swept arm wings, and a leg wing with a shallow notch between the feet.
                     fun curve(f: Double, r: Double, to: Offset) { val c = vp.screen(Body.at(p, f, r)); quadraticBezierTo(c.x + o.x, c.y + o.y, to.x + o.x, to.y + o.y) }
                     curve(0.7, 0.45, pts[1]); curve(-0.25, 0.5, pts[2]); curve(-0.6, 0.0, pts[3]); curve(-0.25, -0.5, pts[4]); curve(0.7, -0.45, pts[0])
                 }
                 close()
             }
-            fun at(fw: Double, r: Double) = vp.screen(Body.at(p, fw, r))
             val thin = max(1f, s * 0.02f)
+            /** A point a fraction [t] of the way along a curved edge from a to b. */
+            fun along(a: Offset, b: Offset, t: Float): Offset {
+                val c = edge(a, b, bow)
+                val u = 1 - t
+                return Offset(u * u * a.x + 2 * u * t * c.x + t * t * b.x, u * u * a.y + 2 * u * t * c.y + t * t * b.y)
+            }
+            /** The same fraction along the front edge and the back edge, for drawing the cell seams. */
+            fun seam(t: Float) = along(pts[0], pts[1], t) to along(pts[3], pts[2], t)
             drawPath(shape(drop), Color.Black.copy(alpha = 0.16f))
             when (st) {
                 Stance.CRW -> {
                     // Front view: lines run from the pilot's risers up to the canopy.
-                    for (r in listOf(-1.5, -0.75, 0.75, 1.5)) drawLine(dark.copy(alpha = 0.7f), at(0.75, if (r < 0) -0.3 else 0.3), at(2.4, r), thin)
+                    for (t in listOf(0.03f, 0.28f, 0.72f, 0.97f)) drawLine(dark.copy(alpha = 0.7f), at(0.75, if (t < 0.5f) -0.3 else 0.3), seam(t).second, thin)
                     drawPath(shape(Offset.Zero), Brush.linearGradient(listOf(tint(suit, 0.25f), shade(suit, 0.8f)), pts[0], pts[2]))
                     drawPath(shape(Offset.Zero), dark, style = Stroke(edge))
-                    for (k in 1..6) { val r = -1.6 + 3.2 * k / 7; drawLine(dark.copy(alpha = 0.55f), at(2.85, r), at(2.4, r), thin) }
+                    for (k in 1..6) seam(k / 7f).let { (a, b) -> drawLine(dark.copy(alpha = 0.55f), a, b, thin) }
                     // The pilot: arms up on the risers, body, legs.
                     for (r in listOf(-1.0, 1.0)) {
                         drawLine(dark, at(0.25, 0.16 * r), at(0.75, 0.3 * r), 0.13f * s + edge, StrokeCap.Round)
@@ -219,9 +241,9 @@ fun DrawScope.drawFormation(
                 Stance.CANOPY_TOP -> {
                     drawPath(shape(Offset.Zero), Brush.linearGradient(listOf(tint(suit, 0.25f), shade(suit, 0.8f)), pts[0], pts[2]))
                     drawPath(shape(Offset.Zero), dark, style = Stroke(edge))
-                    for (k in 1..6) { val r = -1.5 + 3.0 * k / 7; drawLine(dark.copy(alpha = 0.55f), at(0.6, r), at(-0.6, r), thin) }
-                    drawLine(dark, at(0.6, -0.9), at(1.0, 0.0), thin)
-                    drawLine(dark, at(0.6, 0.9), at(1.0, 0.0), thin)
+                    for (k in 1..6) seam(k / 7f).let { (a, b) -> drawLine(dark.copy(alpha = 0.55f), a, b, thin) }
+                    drawLine(dark, along(pts[0], pts[1], 0.2f), at(1.0, 0.0), thin)
+                    drawLine(dark, along(pts[0], pts[1], 0.8f), at(1.0, 0.0), thin)
                     drawCircle(dark, 0.13f * s + edge, at(1.0, 0.0))
                     drawCircle(HELMET, 0.13f * s, at(1.0, 0.0))
                 }
