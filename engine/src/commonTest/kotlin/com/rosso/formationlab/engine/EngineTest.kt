@@ -378,6 +378,7 @@ class EngineTest {
     @Test
     fun everyDrawnPoolPictureHasItsGripsClosedAndNobodyOnTopOfAnyoneElse() {
         assertEquals(emptyList(), PoolPictures.problems())
+        assertTrue(PoolPictures.count("FS4") >= 16 && PoolPictures.count("FS8") >= 16)
         val open = Pools.find(Pools.USPA, "4-way FS", "Open")!!.pool
         val drawn = open.items.filter { it.pictures.isNotEmpty() }
         assertEquals(16, drawn.count { !it.isBlock }) // all sixteen randoms

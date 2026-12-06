@@ -66,7 +66,7 @@ object Pools {
         "Donut", "Hook", "Adder", "Star", "Crank", "Satellite", "Sidebody", "Phalanx",
     )
     /** The 4-way FS pool with whatever pictures have been drawn so far. */
-    private val fs4All = (fs4Blocks + fs4Randoms).map { it.copy(pictures = PoolPictures.fs4(it.code)) }
+    private val fs4All = (fs4Blocks + fs4Randoms).map { it.copy(pictures = PoolPictures.of("FS4", it)) }
     private val fs4BlocksDrawn = fs4All.filter { it.isBlock }
     private val fs4RandomsDrawn = fs4All.filter { !it.isBlock }
 
@@ -80,7 +80,7 @@ object Pools {
         "Caterpillar", "Stairstep", "Hourglass", "Hope Diamond", "Rubik", "Diamond Flake", "Arrowhead", "Iroquois",
         "Springbok", "Double Meekers", "Open Facing Diamond", "Double Spiders", "Zipper Flake", "Compressed Accordion", "Venus", "Compass",
     )
-    private val fs8All = (fs8Blocks + fs8Randoms).map { it.copy(pictures = PoolPictures.fs8(it.code)) }
+    private val fs8All = (fs8Blocks + fs8Randoms).map { it.copy(pictures = PoolPictures.of("FS8", it)) }
     private val fs8BlocksDrawn = fs8All.filter { it.isBlock }
     private val fs8RandomsDrawn = fs8All.filter { !it.isBlock }
 
