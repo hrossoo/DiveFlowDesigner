@@ -35,6 +35,8 @@ are manual: download the newer APK and install it over the old one; your jumps a
 
 ![A 10-way head-down base](docs/base-10-way-head-down.png)
 
+![A 6-way canopy formation, drawn from the front](docs/canopy-wedge.png)
+
 ## Your data
 
 Jumps are stored on your own device: in the app's private storage on Android, and in the browser's

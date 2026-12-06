@@ -93,7 +93,10 @@ object DesignerFile {
         val aircraft = root["planes"].arr().mapIndexedNotNull { i, p ->
             val o = p.obj() ?: return@mapIndexedNotNull null
             o["id"].text()?.let { planeIds[it] = i + 1 }
-            Aircraft(i + 1, o["name"].text()?.ifBlank { null } ?: "Plane ${i + 1}", (o["slotCount"] as? JsonPrimitive)?.intOrNull?.coerceAtLeast(1) ?: 20, lead = i == 0)
+            Aircraft(
+                i + 1, o["name"].text()?.ifBlank { null } ?: "Plane ${i + 1}", (o["slotCount"] as? JsonPrimitive)?.intOrNull?.coerceAtLeast(1) ?: 20, lead = i == 0,
+                floaters = (o["floaters"] as? JsonPrimitive)?.intOrNull?.coerceAtLeast(0) ?: 0,
+            )
         }
 
         val firstSlots = points[0].obj()?.get("slots").arr()
@@ -164,7 +167,7 @@ object DesignerFile {
             put("planes", buildJsonArray {
                 jump.aircraft.forEach { a ->
                     add(buildJsonObject {
-                        put("id", planeIds.getValue(a.id)); put("name", a.name); put("slotCount", a.capacity); put("floaters", 0)
+                        put("id", planeIds.getValue(a.id)); put("name", a.name); put("slotCount", a.capacity); put("floaters", a.floaters)
                         put("cameras", JsonArray(emptyList())); put("autoColour", "#E6194B"); put("manualColour", JsonNull)
                     })
                 }

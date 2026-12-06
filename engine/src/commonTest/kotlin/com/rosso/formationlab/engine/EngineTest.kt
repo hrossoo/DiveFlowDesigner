@@ -426,7 +426,7 @@ class EngineTest {
         assertEquals(listOf(Stance.HEAD_DOWN, Stance.HEAD_DOWN, Stance.BELLY), j.slots.map { it.stance })
         assertEquals(0xFFF44336.toInt(), j.slots[0].color)
         assertEquals("Ana", j.person(j.slots[0].personId)!!.name); assertNull(j.slots[2].personId)
-        assertEquals("Otter", j.aircraft.single().name); assertEquals(21, j.aircraft.single().capacity)
+        assertEquals("Otter", j.aircraft.single().name); assertEquals(21, j.aircraft.single().capacity); assertEquals(8, j.aircraft.single().floaters)
         assertEquals(listOf<Int?>(7, null, null), j.slots.map { it.seat }) // two jumpers claimed seat 7; only one keeps it
         assertEquals(listOf(1, 1, null), j.slots.map { it.aircraftId })
         val p = j.points[0].pose(1)!!
@@ -444,6 +444,7 @@ class EngineTest {
         j = Manifest.setRoster(j, "Ana\nBo")
         j = Manifest.assignPerson(Manifest.assignPerson(j, 1, 1), 4, 2)
         j = Seating.autoSeat(Manifest.assignAircraft(Manifest.addAircraft(j, "Otter", 22), setOf(1, 2, 3), 1), 1)
+        j = Manifest.updateAircraft(j, j.aircraft[0].copy(floaters = 5))
         val text = DesignerFile.encode(j, Random(5))
         assertTrue(DesignerFile.looksLike(text))
         assertTrue("\"stance\": \"headDown\"" in text); assertTrue("\"docVersion\": 2" in text)
@@ -456,6 +457,8 @@ class EngineTest {
         assertEquals(j.slots.map { Triple(it.color, it.stance, it.personId) }, back.slots.map { Triple(it.color, it.stance, it.personId) })
         assertEquals(j.slots.map { it.aircraftId to it.seat }, back.slots.map { it.aircraftId to it.seat })
         assertEquals(j.roster, back.roster); assertEquals(16.0, back.tunnelFt); assertEquals(Flying.HEAD_DOWN, back.flying)
+        assertEquals(5, back.aircraft.single().floaters)
+        assertEquals(5, JumpLink.decode(JumpLink.encode(j)).aircraft.single().floaters)
         for ((a, b) in j.points.flatMap { it.poses }.zip(back.points.flatMap { it.poses })) {
             assertEquals(a.x, b.x, 1e-9); assertEquals(a.y, b.y, 1e-9); assertEquals(a.heading, b.heading, 1e-9)
         }

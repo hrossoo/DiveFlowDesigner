@@ -158,6 +158,7 @@ private fun PlaneCard(state: EditorState, a: Aircraft, onEdit: () -> Unit) {
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Text("Door: ${Planes.describeDoor(a.doorWidth, a.doorHeight)}, ${a.doorSide.title.lowercase()}", style = MaterialTheme.typography.bodySmall)
+                    if (a.floaters > 0) Text("${a.floaters} floater(s) outside the door before the count", style = MaterialTheme.typography.bodySmall)
                 }
                 FilterChip(a.lead, { state.apply(Manifest.setLead(jump, a.id)) }, { Text(if (a.lead) "Lead" else "Trail") })
             }
@@ -265,6 +266,7 @@ private fun PlaneDialog(a: Aircraft, onClose: () -> Unit, onSave: (Aircraft) -> 
     var abreast by remember { mutableStateOf(a.abreast) }
     var side by remember { mutableStateOf(a.doorSide) }
     var at by remember { mutableStateOf(a.doorAt.toFloat()) }
+    var floaters by remember { mutableStateOf(a.floaters.toString()) }
     fun num(s: String) = s.replace(',', '.').toDoubleOrNull()
     val number = KeyboardOptions(keyboardType = KeyboardType.Decimal)
 
@@ -276,6 +278,7 @@ private fun PlaneDialog(a: Aircraft, onClose: () -> Unit, onSave: (Aircraft) -> 
                 doorWidth = (num(w) ?: a.doorWidth).coerceIn(0.3, 5.0),
                 doorHeight = (num(h) ?: a.doorHeight).coerceIn(0.3, 5.0),
                 abreast = abreast, doorSide = side, doorAt = at.toDouble(),
+                floaters = (floaters.toIntOrNull() ?: a.floaters).coerceIn(0, 60),
             )
         )
     }) {
@@ -285,6 +288,7 @@ private fun PlaneDialog(a: Aircraft, onClose: () -> Unit, onSave: (Aircraft) -> 
             OutlinedTextField(w, { w = it }, Modifier.weight(1f), singleLine = true, label = { Text("Door width, m") }, keyboardOptions = number)
             OutlinedTextField(h, { h = it }, Modifier.weight(1f), singleLine = true, label = { Text("Door height, m") }, keyboardOptions = number)
         }
+        OutlinedTextField(floaters, { floaters = it.filter(Char::isDigit).take(2) }, singleLine = true, label = { Text("Floaters (outside the door before the count)") }, keyboardOptions = number)
         Text("Jumpers side by side", style = MaterialTheme.typography.labelMedium)
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { (1..4).forEach { n -> FilterChip(abreast == n, { abreast = n }, { Text("$n") }) } }
         Text("Door", style = MaterialTheme.typography.labelMedium)

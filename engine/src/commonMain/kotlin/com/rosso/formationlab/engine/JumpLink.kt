@@ -52,6 +52,7 @@ object JumpLink {
             }
         }
         w.uint(jump.flying.ordinal)
+        jump.aircraft.forEach { w.uint(it.floaters) }
         return base64(w.bytes.toByteArray())
     }
 
@@ -74,7 +75,9 @@ object JumpLink {
         require(points.isNotEmpty()) { "A jump needs at least one point" }
         // Added later; links made before it existed simply end here.
         val flying = if (r.at < r.data.size) Flying.entries[r.uint()] else Flying.BELLY
-        return Jump(name = name, slots = slots, points = points, roster = roster, aircraft = aircraft, tunnelFt = tunnel, load = load, flying = flying)
+        // Also added later: floaters per plane.
+        val planes = aircraft.map { a -> if (r.at < r.data.size) a.copy(floaters = r.uint()) else a }
+        return Jump(name = name, slots = slots, points = points, roster = roster, aircraft = planes, tunnelFt = tunnel, load = load, flying = flying)
     }
 
     private fun base64(data: ByteArray): String = buildString {

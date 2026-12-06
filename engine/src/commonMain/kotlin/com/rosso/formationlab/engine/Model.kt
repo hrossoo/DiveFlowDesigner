@@ -97,6 +97,8 @@ data class Aircraft(
     val abreast: Int = 2,
     val doorSide: DoorSide = DoorSide.LEFT,
     val doorAt: Double = 1.0,
+    /** How many jumpers climb out and hang outside the door before the count to exit. */
+    val floaters: Int = 0,
 )
 
 @Serializable
