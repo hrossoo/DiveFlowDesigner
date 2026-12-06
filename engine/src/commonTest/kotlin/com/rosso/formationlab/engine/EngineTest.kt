@@ -588,26 +588,33 @@ class EngineTest {
     }
 
     @Test
-    fun bigWayHasABaseSpinesAndRibsBetweenPairedSpines() {
-        val poses = BigWay.poses(base = 8, spines = 2, length = 4, ribs = 4, stance = Stance.HEAD_DOWN)
-        assertEquals(BigWay.count(8, 2, 4, 4), poses.size)
-        assertEquals(8 + 2 * (4 + 4), poses.size)
-        // Nobody overlaps anybody else.
-        for (a in poses.indices) for (b in a + 1 until poses.size) {
-            assertTrue((Body.pos(poses[a]) - Body.pos(poses[b])).len() > 0.7, "jumpers $a and $b overlap")
-        }
-        // The ribs of both spines sit between the two spines: closer to the other spine than their own stinger is.
-        val first = poses.subList(8, 16)
-        val second = poses.subList(16, 24)
-        for (k in 0 until 4) {
-            val gapOfStingers = (Body.pos(first[k]) - Body.pos(second[k])).len()
-            assertTrue((Body.pos(first[4 + k]) - Body.pos(second[k])).len() < gapOfStingers)
-            assertTrue((Body.pos(second[4 + k]) - Body.pos(first[k])).len() < gapOfStingers)
-        }
-        // Any number of spines and ribs can be asked for, and ribs never outnumber the stingers they dock on.
-        assertEquals(40 + 7 * (5 + 3), BigWay.poses(40, 7, 5, 3, Stance.SIT).size)
-        assertEquals(6 + 3 * (2 + 2), BigWay.poses(6, 3, 2, 9, Stance.SIT).size)
-        assertEquals(12, BigWay.jump("Test", Flying.HEAD_UP, 4, 2, 2, 2).slots.size)
+    fun bigWayBuildsTheInner40AndSectorsOfSpinesAndRibs() {
+        // An 8-way base with its eight pods is the inner 40.
+        val inner = BigWay.poses(base = 8, pods = true, spines = 0, ribs = 4, ribLength = 4, stance = Stance.HEAD_DOWN)
+        assertEquals(40, inner.size)
+        // Two spines with four ribs each is one sector of 40: ribs of 3, 4, 4 and 5 plus the four spine flyers, twice.
+        assertEquals(listOf(3, 4, 4, 5), BigWay.ribSizes(4, 4))
+        val sector = BigWay.plan(8, true, 2, 4, 4, Stance.HEAD_DOWN)
+        assertEquals(80, sector.poses.size)
+        assertEquals(80, BigWay.count(8, true, 2, 4, 4))
+        assertTrue(!sector.crowded)
+        // The two spines are cross partners: their first flyers dock on opposite sides of the inner formation.
+        val a = Body.pos(sector.poses[40]); val b = Body.pos(sector.poses[60])
+        assertTrue((a + b).len() < 0.01, "the spines should be opposite each other")
+        assertTrue(a.len() > inner.maxOf { Body.pos(it).len() }, "a spine docks outside the inner formation")
+        // Eight spines make the full 200-way, and nobody overlaps anybody else.
+        val full = BigWay.poses(8, true, 8, 4, 4, Stance.HEAD_DOWN)
+        assertEquals(200, full.size)
+        assertTrue(!BigWay.plan(8, true, 8, 4, 4, Stance.HEAD_DOWN).crowded, "the record layout should fit")
+        // In a pod, each flyer is within reach of the next, and the closer of the next first stinger.
+        for (k in 8 until 12) assertTrue((Body.pos(inner[k]) - Body.pos(inner[k + 1])).len() in 1.0..1.8, "pod link $k")
+        // Most hands that take a grip actually hold something.
+        val built = BigWay.jump("Record", Flying.HEAD_DOWN, 8, true, 8, 4, 4)
+        val held = Grips.report(built, built.points[0]).count { it.state == HandState.GRIPPED }
+        assertTrue(held >= 190, "only $held hands are holding a grip")
+        // Any number of spines and ribs can be asked for, with or without pods.
+        assertEquals(6 + 5 * (3 + 1 + 2 + 3), BigWay.poses(6, false, 5, 3, 2, Stance.SIT).size)
+        assertEquals(4 + 16 + 3 * (1 + 2), BigWay.jump("Test", Flying.HEAD_UP, 4, true, 3, 1, 2).slots.size)
     }
 
     @Test

@@ -36,8 +36,11 @@ object Grips {
         return out.filter { Body.reach(a, sa, left, it).ok }
     }
 
-    /** Moves each hand of the given slots (all slots if null) onto the nearest grip it can reach. */
-    fun autoGrip(jump: Jump, point: Point, ids: Set<Int>? = null): Point = point.copy(
+    /**
+     * Moves each hand of the given slots (all slots if null) onto the nearest grip it can reach,
+     * if that is within [within] metres of where the hand is now.
+     */
+    fun autoGrip(jump: Jump, point: Point, ids: Set<Int>? = null, within: Double = Body.SNAP_RADIUS): Point = point.copy(
         poses = point.poses.map { a ->
             val s = jump.stanceOf(a)
             if ((ids != null && a.slotId !in ids) || !Body.hasArms(s)) return@map a
@@ -45,7 +48,7 @@ object Grips {
             for (left in listOf(true, false)) {
                 val cur = Body.hand(a, s, left)
                 val best = candidates(a, s, left, point, jump).minByOrNull { (it - cur).len() }
-                if (best != null && (best - cur).len() <= Body.SNAP_RADIUS) {
+                if (best != null && (best - cur).len() <= within) {
                     p = Body.withHand(p, left, Body.reach(a, s, left, best))
                 }
             }

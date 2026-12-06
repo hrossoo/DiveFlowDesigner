@@ -129,6 +129,12 @@ private fun figure(p: Pose, st: Stance, suit: Color): List<Part> {
             parts += disc(Body.pos(p), 0.25, suit)
         }
         Stance.HEAD_DOWN -> {
+            // Legs in a stag (daffy), seen from above: one forward, one back.
+            for (r in listOf(-1.0, 1.0)) {
+                val foot = Body.at(p, 0.5 * -r, 0.12 * r)
+                bar(Body.at(p, 0.08 * -r, 0.1 * r), foot, 0.16, limb)
+                parts += disc(foot, 0.085, BOOT)
+            }
             arms()
             bar(Body.at(p, 0.0, -0.2), Body.at(p, 0.0, 0.2), 0.3, limb)
             parts += disc(Body.pos(p), 0.25, suit)

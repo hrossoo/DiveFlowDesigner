@@ -28,6 +28,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
@@ -185,8 +186,9 @@ private fun HomeScreen(store: Store, online: Online, onSignIn: () -> Unit, onOnl
     var kind by remember { mutableStateOf(Start.FS) }
     var bigBase by remember { mutableStateOf(8) }
     var spines by remember { mutableStateOf(2) }
-    var spineLength by remember { mutableStateOf(4) }
+    var pods by remember { mutableStateOf(true) }
     var ribs by remember { mutableStateOf(4) }
+    var ribLength by remember { mutableStateOf(4) }
     val pickFile = rememberFilePicker(onImport)
     val measurer = rememberTextMeasurer()
     val links = LocalUriHandler.current
@@ -233,7 +235,7 @@ private fun HomeScreen(store: Store, online: Online, onSignIn: () -> Unit, onOnl
                                 list.forEach { k -> FilterChip(kind == k, { kind = k }, { Text(k.title) }) }
                             }
                             kinds(Start.entries.filter { !it.bigWay && !it.flying.horizontal })
-                            Text("Big-ways: a round base, spines running out from it, and ribs docked on the spines.", style = MaterialTheme.typography.bodyMedium)
+                            Text("Big-ways: a round base with pods, spines running out from it, and ribs docked on the spines.", style = MaterialTheme.typography.bodyMedium)
                             kinds(Start.entries.filter { it.bigWay })
                             Text("Or fly it horizontally:", style = MaterialTheme.typography.bodyMedium)
                             kinds(Start.entries.filter { it.flying.horizontal })
@@ -241,15 +243,25 @@ private fun HomeScreen(store: Store, online: Online, onSignIn: () -> Unit, onOnl
                             if (kind.bigWay) {
                                 Text("People in the base", style = MaterialTheme.typography.bodyMedium)
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf(4, 6, 8, 12, 20, 40).forEach { n -> FilterChip(bigBase == n, { bigBase = n }, { Text("$n") }) }
+                                    listOf(4, 6, 8, 10, 12).forEach { n -> FilterChip(bigBase == n, { bigBase = n }, { Text("$n") }) }
                                 }
-                                Stepper("Spines", spines, 0..BigWay.MAX_SPINES) { spines = it }
-                                Stepper("Stingers on each spine", spineLength, 1..BigWay.MAX_LENGTH) { spineLength = it; ribs = ribs.coerceAtMost(it) }
-                                Stepper("Ribs on each spine", ribs, 0..spineLength) { ribs = it }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Switch(pods, { pods = it })
+                                    Text("Pods around the base: a first stinger between each two base flyers, then a second, a third and a pod closer", Modifier.padding(start = 8.dp), style = MaterialTheme.typography.bodyMedium)
+                                }
+                                Stepper("Spines (built in opposite pairs)", spines, 0..BigWay.MAX_SPINES) { spines = it }
+                                Stepper("Ribs on each spine", ribs, 1..BigWay.MAX_RIBS) { ribs = it }
+                                Stepper("Flyers on each rib", ribLength, 1..BigWay.MAX_RIB_LENGTH) { ribLength = it }
+                                val inner = BigWay.count(bigBase, pods, 0, ribs, ribLength)
+                                val total = BigWay.count(bigBase, pods, spines, ribs, ribLength)
                                 Text(
-                                    "${BigWay.count(bigBase, spines, spineLength, ribs)} jumpers. Spines are paired, and the ribs dock between the two spines of a pair. " +
-                                        "A rib docks on a stinger, so a spine cannot have more ribs than stingers.",
+                                    "$total flyers: an inner $inner" + (if (spines > 0) ", and $spines spine(s) of ${(total - inner) / spines} with ribs of ${BigWay.ribSizes(ribs, ribLength).joinToString(", ")}." else ".") +
+                                        " A spine docks on the inner formation and runs straight out; its ribs all curve off to the same side.",
                                     style = MaterialTheme.typography.bodySmall,
+                                )
+                                if (BigWay.plan(bigBase, pods, spines, ribs, ribLength, kind.flying.stance(0)).crowded) Text(
+                                    "These ribs are too long to fit before the next spine. Use shorter ribs or fewer spines.",
+                                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                                 )
                             } else {
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -264,8 +276,8 @@ private fun HomeScreen(store: Store, online: Online, onSignIn: () -> Unit, onOnl
                                 Button(onClick = {
                                     val baseFlying = kind.flying
                                     if (kind.bigWay) {
-                                        val n = BigWay.count(bigBase, spines, spineLength, ribs)
-                                        onOpen(store.create(BigWay.jump("$n-way ${kind.title.lowercase()}", baseFlying, bigBase, spines, spineLength, ribs)))
+                                        val n = BigWay.count(bigBase, pods, spines, ribs, ribLength)
+                                        onOpen(store.create(BigWay.jump("$n-way ${kind.title.lowercase()}", baseFlying, bigBase, pods, spines, ribs, ribLength)))
                                         return@Button
                                     }
                                     val name = "$baseSize-way ${kind.label}"
@@ -306,7 +318,7 @@ private fun HomeScreen(store: Store, online: Online, onSignIn: () -> Unit, onOnl
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
                             "Build formations" to "Drag jumpers into place or drop in a ready-made star, donut, diamond, zipper or line. Hands turn green when a grip closes. Fly it belly, head-up, head-down or mixed, and draw vertical dives from the side too.",
-                            "Build a big-way" to "Start from a round base with as many spines and ribs as you ask for, head-up or head-down, then adjust it by hand.",
+                            "Build a big-way" to "Start from a round base with pods, and as many spines and ribs as you ask for, head-up or head-down: an 8-way base with pods and 8 spines of 4 ribs is a 200-way. Then adjust it by hand.",
                             "Fly it horizontally" to "Plan wingsuit flocks, canopy formations (CRW) and XRW with slot formations: vee, echelon, line abreast, stack, wedge and diamond.",
                             "Sequence the dive" to "Add points, play the moves between them, and let the puzzler re-slot people so everyone flies the shortest way.",
                             "Load the plane" to "Pick the aircraft, compare door sizes side by side, and seat the load so the right people are by the door.",
