@@ -35,3 +35,22 @@ expect fun BackHandler(enabled: Boolean, onBack: () -> Unit)
 
 expect fun encodePng(image: ImageBitmap): ByteArray
 expect fun encodeJpeg(image: ImageBitmap): ByteArray
+
+/** Sends requests to the online service: the same address as the website, or skydive.rosso.ws from the Android app. */
+interface Net {
+    /** True where the app keeps its own sign-in token (Android); false where the browser keeps a cookie. */
+    val bearer: Boolean
+
+    /** [path] starts after "/api". [done] gets the HTTP status (0 if the service could not be reached) and the reply text. */
+    fun call(method: String, path: String, body: String?, token: String?, done: (Int, String) -> Unit)
+}
+
+@Composable
+expect fun rememberNet(): Net
+
+/**
+ * Returns a function that starts Google sign-in. [onResult] gets Google's signed proof of who the
+ * person is, or null with a message to show (null and null if they simply cancelled).
+ */
+@Composable
+expect fun rememberGoogleSignIn(onResult: (credential: String?, problem: String?) -> Unit): () -> Unit

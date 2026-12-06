@@ -55,14 +55,15 @@ import com.rosso.formationlab.engine.Pose
 import com.rosso.formationlab.engine.Puzzler
 import com.rosso.formationlab.engine.Vec
 
-private enum class Screen { HOME, EDITOR, SLOTS, PLANES, PRESENT, BUILDER }
+private enum class Screen { HOME, EDITOR, SLOTS, PLANES, PRESENT, BUILDER, ONLINE }
 
 /**
  * The whole app, shared by Android and the website. [incoming] is the text of a jump file the
- * person opened from outside the app, if any.
+ * person opened from outside the app, if any. [link] is an online jump ("o=id") or collection
+ * ("c=id") named in the page address.
  */
 @Composable
-fun App(incoming: String? = null, onIncomingHandled: () -> Unit = {}) {
+fun App(incoming: String? = null, link: String? = null, onIncomingHandled: () -> Unit = {}) {
     val scheme = if (isSystemInDarkTheme()) {
         darkColorScheme(
             primary = Color(0xFF90CAF9), secondary = Color(0xFF80DEEA), tertiary = Color(0xFFFFCC80),
@@ -80,13 +81,16 @@ fun App(incoming: String? = null, onIncomingHandled: () -> Unit = {}) {
             surfaceContainerHigh = Color(0xFFE9F0F9), surfaceContainerHighest = Color(0xFFE6EEF8),
         )
     }
-    MaterialTheme(colorScheme = scheme) { Root(incoming, onIncomingHandled) }
+    MaterialTheme(colorScheme = scheme) { Root(incoming, link, onIncomingHandled) }
 }
 
 @Composable
-private fun Root(incoming: String?, onIncomingHandled: () -> Unit) {
+private fun Root(incoming: String?, link: String?, onIncomingHandled: () -> Unit) {
     val storage = rememberStorage()
     val store = remember { Store(storage) }
+    val net = rememberNet()
+    val online = remember { Online(net, storage) }
+    var collectionLink by remember { mutableStateOf<String?>(null) }
     var screen by remember { mutableStateOf(Screen.HOME) }
     var editor by remember { mutableStateOf<EditorState?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
@@ -101,8 +105,21 @@ private fun Root(incoming: String?, onIncomingHandled: () -> Unit) {
         }.onFailure { note = "That file is not a DiveFlowDesigner or Skydive Designer jump." }
     }
 
+    val signIn = rememberGoogleSignIn { credential, problem ->
+        credential?.let { online.signIn(it) }
+        problem?.let { note = it }
+    }
+    LaunchedEffect(Unit) { online.start() }
     LaunchedEffect(incoming) { incoming?.let { import(it); onIncomingHandled() } }
+    LaunchedEffect(link) {
+        val l = link ?: return@LaunchedEffect
+        val id = l.drop(2)
+        if (l.startsWith("o=")) online.jump(id) { d -> runCatching { open(online.keep(store, d)) }.onFailure { note = "That jump could not be opened." } }
+        if (l.startsWith("c=")) { collectionLink = id; screen = Screen.ONLINE }
+        onIncomingHandled()
+    }
     note?.let { Notice(it) { note = null } }
+    online.problem?.let { Notice(it) { online.problem = null } }
 
     val ed = editor
     BackHandler(screen != Screen.HOME) {
@@ -110,14 +127,15 @@ private fun Root(incoming: String?, onIncomingHandled: () -> Unit) {
     }
     when {
         screen == Screen.EDITOR && ed != null -> EditorScreen(
-            ed, store, backdrop, { backdrop = it; store.backdrop = it },
+            ed, store, online, signIn, backdrop, { backdrop = it; store.backdrop = it },
             { screen = Screen.HOME }, { screen = Screen.SLOTS }, { screen = Screen.PLANES }, { screen = Screen.PRESENT },
         )
         screen == Screen.SLOTS && ed != null -> SlotsScreen(ed, store, { screen = Screen.PLANES }) { screen = Screen.EDITOR }
         screen == Screen.PLANES && ed != null -> PlanesScreen(ed) { screen = Screen.EDITOR }
         screen == Screen.PRESENT && ed != null -> PresentScreen(ed, backdrop) { screen = Screen.EDITOR }
         screen == Screen.BUILDER -> BuilderScreen(store, { screen = Screen.HOME }, { screen = Screen.HOME })
-        else -> HomeScreen(store, ::open, ::import) { screen = Screen.BUILDER }
+        screen == Screen.ONLINE -> OnlineScreen(online, store, collectionLink, signIn, ::open) { collectionLink = null; screen = Screen.HOME }
+        else -> HomeScreen(store, online, signIn, { screen = Screen.ONLINE }, ::open, ::import) { screen = Screen.BUILDER }
     }
 }
 
@@ -135,7 +153,7 @@ private fun demoJump(): Jump {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HomeScreen(store: Store, onOpen: (String) -> Unit, onImport: (String) -> Unit, onBuilder: () -> Unit) {
+private fun HomeScreen(store: Store, online: Online, onSignIn: () -> Unit, onOnline: () -> Unit, onOpen: (String) -> Unit, onImport: (String) -> Unit, onBuilder: () -> Unit) {
     var entries by remember { mutableStateOf(store.list()) }
     var deleting by remember { mutableStateOf<Store.Entry?>(null) }
     var baseSize by remember { mutableStateOf(4) }
@@ -210,7 +228,8 @@ private fun HomeScreen(store: Store, onOpen: (String) -> Unit, onImport: (String
                         }
                     }
                 }
-                if (entries.isNotEmpty()) item { Text("Your jumps", style = MaterialTheme.typography.titleLarge) }
+                item { AccountCard(online, onSignIn, onOnline) }
+                if (entries.isNotEmpty()) item { Text("Your jumps on this device", style = MaterialTheme.typography.titleLarge) }
                 items(entries, key = { it.id }) { e ->
                     Card(Modifier.fillMaxWidth().clickable { onOpen(e.id) }) {
                         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -252,7 +271,7 @@ private fun HomeScreen(store: Store, onOpen: (String) -> Unit, onImport: (String
                             style = MaterialTheme.typography.bodySmall,
                         )
                         Text(
-                            "Free and open source (GPL-3.0). Your jumps stay on this device: no account, no ads, nothing sent to a server.",
+                            "Free and open source (GPL-3.0). No ads. Your jumps stay on this device unless you sign in and choose to save one online.",
                             style = MaterialTheme.typography.bodySmall,
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {

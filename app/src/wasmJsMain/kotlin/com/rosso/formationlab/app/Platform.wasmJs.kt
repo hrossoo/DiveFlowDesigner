@@ -63,3 +63,48 @@ private fun encode(image: ImageBitmap, format: EncodedImageFormat, quality: Int)
 
 actual fun encodePng(image: ImageBitmap): ByteArray = encode(image, EncodedImageFormat.PNG, 100)
 actual fun encodeJpeg(image: ImageBitmap): ByteArray = encode(image, EncodedImageFormat.JPEG, 88)
+
+private fun fetchApi(method: String, url: String, body: String?, done: (Int, String) -> Unit) {
+    js("{ const o = { method: method, credentials: 'same-origin', headers: { 'X-DFD': '1' } }; if (body !== null) { o.body = body; o.headers['Content-Type'] = 'application/json'; } fetch(url, o).then(r => r.text().then(t => done(r.status, t))).catch(() => done(0, '')); }")
+}
+
+/** The website talks to the service at its own address; the browser holds the sign-in cookie. */
+private object BrowserNet : Net {
+    override val bearer = false
+    override fun call(method: String, path: String, body: String?, token: String?, done: (Int, String) -> Unit) = fetchApi(method, "/api$path", body, done)
+}
+
+@Composable
+actual fun rememberNet(): Net = BrowserNet
+
+/**
+ * Loads Google's sign-in script the first time it is needed (nothing is fetched from Google before
+ * that) and shows Google's own button in a small box over the app.
+ */
+private fun googleButton(clientId: String, onCredential: (String) -> Unit, onFail: () -> Unit) {
+    js("""{
+        const show = () => {
+            const back = document.createElement('div');
+            back.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:1000';
+            const box = document.createElement('div');
+            box.style.cssText = 'background:#fff;color:#111;border-radius:12px;padding:24px;font:16px system-ui,sans-serif;text-align:center;max-width:320px';
+            const title = document.createElement('p'); title.textContent = 'Sign in to DiveFlowDesigner'; title.style.margin = '0 0 16px';
+            const holder = document.createElement('div'); holder.style.cssText = 'display:flex;justify-content:center;min-height:44px';
+            const cancel = document.createElement('button'); cancel.textContent = 'Cancel';
+            cancel.style.cssText = 'margin-top:16px;min-height:44px;padding:0 20px;font:inherit;background:none;border:1px solid #888;border-radius:8px;cursor:pointer';
+            box.append(title, holder, cancel); back.appendChild(box); document.documentElement.appendChild(back); // not body: the app draws in a shadow root there, which hides ordinary children
+            const close = () => back.remove();
+            cancel.onclick = close;
+            back.onclick = e => { if (e.target === back) close(); };
+            google.accounts.id.initialize({ client_id: clientId, callback: r => { close(); onCredential(r.credential); } });
+            google.accounts.id.renderButton(holder, { theme: 'outline', size: 'large', text: 'signin_with' });
+        };
+        if (window.google && google.accounts && google.accounts.id) show();
+        else { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = show; s.onerror = () => onFail(); document.head.appendChild(s); }
+    }""")
+}
+
+@Composable
+actual fun rememberGoogleSignIn(onResult: (credential: String?, problem: String?) -> Unit): () -> Unit = remember(onResult) {
+    { googleButton(com.rosso.formationlab.engine.GOOGLE_CLIENT_ID, { onResult(it, null) }, { onResult(null, "Google sign-in could not be loaded. Check your connection, or whether something is blocking accounts.google.com.") }) }
+}

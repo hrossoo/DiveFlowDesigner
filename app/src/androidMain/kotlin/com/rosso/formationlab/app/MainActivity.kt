@@ -14,7 +14,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) incoming = read(intent)
-        setContent { App(incoming) { incoming = null } }
+        setContent { App(incoming, null) { incoming = null } }
     }
 
     override fun onNewIntent(intent: Intent) {

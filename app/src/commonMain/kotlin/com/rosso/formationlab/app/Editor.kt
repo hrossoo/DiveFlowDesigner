@@ -78,12 +78,12 @@ import com.rosso.formationlab.engine.View
 import com.rosso.formationlab.engine.fixed
 import kotlin.math.roundToInt
 
-private enum class Dlg { BLOCK, SYMMETRY, COLOR, STANCE, TUNNEL, RENAME, POINT_NAME, PLANE, VIEW }
+private enum class Dlg { BLOCK, SYMMETRY, COLOR, STANCE, TUNNEL, RENAME, POINT_NAME, PLANE, VIEW, PUBLISH }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun EditorScreen(
-    state: EditorState, store: Store, backdrop: Boolean, onBackdrop: (Boolean) -> Unit,
+    state: EditorState, store: Store, online: Online, onSignIn: () -> Unit, backdrop: Boolean, onBackdrop: (Boolean) -> Unit,
     onBack: () -> Unit, onSlots: () -> Unit, onPlanes: () -> Unit, onPresent: () -> Unit,
 ) {
     val sharing = rememberSharing()
@@ -164,6 +164,7 @@ fun EditorScreen(
                         item("This point is seen from...") { dialog = Dlg.VIEW }
                         item("Save as a dive pool") { store.savePool(Pools.fromJump(jump)); note = "Saved \"${jump.name}\" as a pool for the dive builder" }
                         HorizontalDivider()
+                        item(if (online.onlineId(state.id) != null) "Update the online copy..." else "Save online or publish...") { dialog = Dlg.PUBLISH }
                         item("Share as a link") { Export.link(sharing, jump).let { if (it.isNotEmpty()) note = it } }
                         item("Share jump file") { Export.jumpFile(sharing, jump) }
                         item("Share dive as animated GIF") { Export.gif(sharing, jump, measurer) }
@@ -425,6 +426,7 @@ fun EditorScreen(
         Dlg.POINT_NAME -> TextDialog("Name of point ${state.pointIndex + 1}", state.point.name, { dialog = null }) {
             state.apply(Ops.renamePoint(jump, state.pointIndex, it))
         }
+        Dlg.PUBLISH -> PublishDialog(online, state, onSignIn) { dialog = null }
         null -> Unit
     }
 }

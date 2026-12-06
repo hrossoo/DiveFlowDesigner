@@ -21,15 +21,24 @@ private fun linkedJump(): String? {
     return runCatching { JumpFile.encode(JumpLink.decode(hash.removePrefix("#j="))) }.getOrDefault("")
 }
 
+/** An online jump (#o=id) or collection (#c=id) named in the page address, as "o=id" or "c=id". */
+private fun linkedOnline(): String? {
+    val hash = pageHash().removePrefix("#")
+    if (!(hash.startsWith("o=") || hash.startsWith("c=")) || !Regex("[A-Za-z0-9_-]{1,32}").matches(hash.drop(2))) return null
+    clearHash()
+    return hash
+}
+
 private fun onHashChange(changed: () -> Unit) { js("window.addEventListener('hashchange', () => changed())") }
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     var incoming by mutableStateOf(linkedJump())
+    var link by mutableStateOf(linkedOnline())
     // A jump link pasted into a tab where the app is already open arrives as a hash change.
-    onHashChange { linkedJump()?.let { incoming = it } }
+    onHashChange { linkedJump()?.let { incoming = it }; linkedOnline()?.let { link = it } }
     ComposeViewport(document.body!!) {
-        App(incoming) { incoming = null }
+        App(incoming, link) { incoming = null; link = null }
     }
     hideLoading()
 }

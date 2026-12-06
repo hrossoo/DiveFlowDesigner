@@ -6,6 +6,15 @@ import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.rosso.formationlab.engine.GOOGLE_CLIENT_ID
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -67,3 +76,60 @@ private fun encode(image: ImageBitmap, format: Bitmap.CompressFormat, quality: I
 
 actual fun encodePng(image: ImageBitmap): ByteArray = encode(image, Bitmap.CompressFormat.PNG, 100)
 actual fun encodeJpeg(image: ImageBitmap): ByteArray = encode(image, Bitmap.CompressFormat.JPEG, 88)
+
+/** The Android app talks to the public service and keeps its own sign-in token. */
+private object AppNet : Net {
+    private const val BASE = "https://skydive.rosso.ws/api"
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    override val bearer = true
+
+    override fun call(method: String, path: String, body: String?, token: String?, done: (Int, String) -> Unit) {
+        kotlin.concurrent.thread {
+            val (status, text) = runCatching {
+                val c = java.net.URL(BASE + path).openConnection() as java.net.HttpURLConnection
+                try {
+                    c.requestMethod = method
+                    c.connectTimeout = 15_000
+                    c.readTimeout = 20_000
+                    token?.let { c.setRequestProperty("Authorization", "Bearer $it") }
+                    if (body != null) {
+                        c.doOutput = true
+                        c.setRequestProperty("Content-Type", "application/json")
+                        val bytes = body.encodeToByteArray()
+                        c.setFixedLengthStreamingMode(bytes.size)
+                        c.outputStream.use { it.write(bytes) }
+                    }
+                    val code = c.responseCode
+                    code to ((if (code < 400) c.inputStream else c.errorStream)?.use { it.readBytes().decodeToString() } ?: "")
+                } finally { c.disconnect() }
+            }.getOrDefault(0 to "")
+            main.post { done(status, text) }
+        }
+    }
+}
+
+@Composable
+actual fun rememberNet(): Net = AppNet
+
+@Composable
+actual fun rememberGoogleSignIn(onResult: (credential: String?, problem: String?) -> Unit): () -> Unit {
+    val ctx = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val result by androidx.compose.runtime.rememberUpdatedState(onResult)
+    return {
+        scope.launch {
+            try {
+                val option = GetSignInWithGoogleOption.Builder(GOOGLE_CLIENT_ID).build()
+                val reply = CredentialManager.create(ctx).getCredential(ctx, GetCredentialRequest.Builder().addCredentialOption(option).build())
+                val c = reply.credential
+                if (c is CustomCredential && c.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+                    result(GoogleIdTokenCredential.createFrom(c.data).idToken, null)
+                } else result(null, "Google did not return a sign-in.")
+            } catch (e: GetCredentialCancellationException) {
+                result(null, null)
+            } catch (e: Exception) {
+                result(null, "Google sign-in did not work on this device. It needs Google Play services and a Google account on the phone.")
+            }
+        }
+    }
+}

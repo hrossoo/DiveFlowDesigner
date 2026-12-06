@@ -26,19 +26,19 @@ import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
-import kotlinx.serialization.Serializable
+import com.rosso.formationlab.engine.*
+import io.ktor.server.http.content.staticFiles
+import java.io.File
 import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.seconds
 
 /**
  * Settings for the service. [googleClientIds] are the OAuth client ids whose sign-in tokens are
  * accepted (the first one is handed to the website for its sign-in button). [secureCookies] must
- * stay on in production; it is only switched off for local testing over plain http.
+ * stay on in production; it is only switched off for local testing over plain http. [staticDir],
+ * also for local testing only, serves the built website from the same address as the API.
  */
-class Config(val googleClientIds: List<String>, val secureCookies: Boolean = true, val behindProxy: Boolean = true)
-
-@Serializable data class PublicConfig(val googleClientId: String?)
-@Serializable data class Ok(val ok: Boolean = true)
+class Config(val googleClientIds: List<String>, val secureCookies: Boolean = true, val behindProxy: Boolean = true, val staticDir: String? = null)
 
 private const val COOKIE = "dfd_session"
 private const val MAX_BODY = 600_000L
@@ -100,6 +100,7 @@ fun Application.api(db: Db, verifier: TokenVerifier, config: Config) {
     fun id(call: ApplicationCall) = call.parameters["id"]?.takeIf { it.length in 1..32 } ?: notFound()
 
     routing {
+        config.staticDir?.let { staticFiles("/", File(it)) }
         route("/api") {
             get("/health") { call.respond(Ok()) }
             get("/config") { call.respond(PublicConfig(config.googleClientIds.firstOrNull())) }

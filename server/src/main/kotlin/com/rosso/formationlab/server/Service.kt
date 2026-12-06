@@ -1,9 +1,7 @@
 package com.rosso.formationlab.server
 
-import com.rosso.formationlab.engine.Jump
-import com.rosso.formationlab.engine.JumpFile
 import io.ktor.http.HttpStatusCode
-import kotlinx.serialization.Serializable
+import com.rosso.formationlab.engine.*
 
 /** A problem to report to the person, with the HTTP status that goes with it. */
 class ApiError(val status: HttpStatusCode, override val message: String) : RuntimeException(message)
@@ -12,30 +10,6 @@ fun notFound(what: String = "That"): Nothing = throw ApiError(HttpStatusCode.Not
 fun badRequest(message: String): Nothing = throw ApiError(HttpStatusCode.BadRequest, message)
 
 data class User(val id: String, val email: String, val name: String)
-
-@Serializable data class Me(val id: String, val name: String, val email: String)
-@Serializable data class SessionRequest(val credential: String, val bearer: Boolean = false)
-@Serializable data class SessionReply(val me: Me, val token: String? = null)
-@Serializable data class NameChange(val name: String)
-@Serializable data class ErrorBody(val message: String)
-
-/**
- * Saving a jump. [visibility] is "private" (you and the people in [sharedWith]), "unlisted"
- * (anyone with the link) or "public" (also listed for everyone). Names of the people on the jump
- * are removed unless [includeNames] is set.
- */
-@Serializable
-data class SaveJump(val data: String, val visibility: String = "private", val includeNames: Boolean = false, val sharedWith: List<String> = emptyList())
-
-@Serializable
-data class JumpSummary(val id: String, val title: String, val owner: String, val jumpers: Int, val points: Int, val visibility: String, val updated: Long, val mine: Boolean)
-
-@Serializable
-data class JumpDetail(val summary: JumpSummary, val data: String, val sharedWith: List<String> = emptyList())
-
-@Serializable data class SaveCollection(val title: String, val visibility: String = "private", val jumpIds: List<String> = emptyList())
-@Serializable data class CollectionSummary(val id: String, val title: String, val owner: String, val visibility: String, val jumps: Int, val updated: Long, val mine: Boolean)
-@Serializable data class CollectionDetail(val summary: CollectionSummary, val jumps: List<JumpSummary>)
 
 class Service(private val db: Db, private val now: () -> Long = { System.currentTimeMillis() }) {
     companion object {
