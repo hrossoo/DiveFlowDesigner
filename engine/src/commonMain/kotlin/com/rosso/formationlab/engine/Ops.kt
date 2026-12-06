@@ -102,6 +102,22 @@ object Ops {
     fun move(jump: Jump, index: Int, ids: Set<Int>, d: Vec): Jump =
         editPoses(jump, index, ids) { it.copy(x = it.x + d.x, y = it.y + d.y) }
 
+    /**
+     * A stacked flock: [n] flyers in a wall of rows one above the other, as wingsuit formations are
+     * flown and judged against a grid from behind. From above, each lower row sits a little further
+     * back so the rows can be told apart.
+     */
+    fun stackPoses(n: Int, across: Double = 3.2, up: Double = 2.6): List<Pose> {
+        var cols = 1
+        while (cols * (cols + 1) < n) cols++
+        val rows = (n + cols - 1) / cols
+        return (0 until n).map { i ->
+            val row = i / cols
+            val inRow = if (row == rows - 1) n - row * cols else cols
+            Pose(0, (i % cols - (inRow - 1) / 2.0) * across, (row - (rows - 1) / 2.0) * 1.4, z = ((rows - 1) / 2.0 - row) * up)
+        }
+    }
+
     /** A drag made in the side view: across the screen moves sideways, up the screen moves to a higher level. */
     fun moveSide(jump: Jump, index: Int, ids: Set<Int>, d: Vec): Jump =
         editPoses(jump, index, ids) { it.copy(x = it.x + d.x, z = it.z - d.y) }
@@ -115,7 +131,10 @@ object Ops {
     fun sideView(jump: Jump, point: Point): Point = point.copy(
         view = View.SIDE,
         poses = point.poses.sortedBy { it.y }.map { p ->
-            val turn = when (jump.stanceOf(p)) {
+            val own = jump.stanceOf(p)
+            // Wingsuits and canopies keep their own shape: this is the flock seen from behind.
+            if (own == Stance.WINGSUIT || own == Stance.CRW || own == Stance.CANOPY_TOP) return@map Pose(p.slotId, p.x, -p.z, 0.0, stance = own)
+            val turn = when (own) {
                 Stance.SIT, Stance.STAND -> 0.0
                 Stance.HEAD_DOWN -> 180.0
                 Stance.BACK -> 270.0

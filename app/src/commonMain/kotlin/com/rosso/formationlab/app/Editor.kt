@@ -124,7 +124,7 @@ fun EditorScreen(
         Ops.interpolate(jump.points[i], jump.points[i + 1], (a - i).toDouble()).let { if (state.side) Ops.sideView(jump, it) else it }
     } ?: state.shown()
     val settled = anim == null && state.dragDelta == Vec.ZERO
-    val grips = remember(jump, state.pointIndex, settled, state.side) { if (settled && !state.side) Grips.report(jump, state.point) else emptyList() }
+    val grips = remember(jump, state.pointIndex, settled, state.side) { if (settled && !state.side && !state.point.plane) Grips.report(jump, state.point) else emptyList() }
     val sel = state.selection
 
     Scaffold(
@@ -313,7 +313,7 @@ fun EditorScreen(
             val status = buildString {
                 append("${jump.slots.size} jumpers")
                 if (state.point.name.isNotBlank()) append(" · ${state.point.name}")
-                if (state.side) append(" · side view: drag up or down to set a jumper's level")
+                if (state.side) append(if (jump.flying.horizontal) " · from behind: drag up or down to set a flyer's level" else " · side view: drag up or down to set a jumper's level")
                 else if (state.point.view != View.TOP) append(" · ${state.point.view.title.lowercase()}")
                 if (open > 0) append(" · $open grip(s) can close")
                 jump.tunnelFt?.let { append(if (Space.fitsTunnel(jump, state.point, it)) " · fits ${it.roundToInt()} ft tunnel" else " · too big for ${it.roundToInt()} ft tunnel") }
@@ -326,8 +326,8 @@ fun EditorScreen(
                     FilterChip(state.snapGrid, { state.toggleSnapGrid() }, { Text("Snap to grid") })
                     FilterChip(state.snapGrip, { state.toggleSnapGrip() }, { Text("Snap to grips") })
                     // Vertical dives can be stacked at different levels, which only shows from the side.
-                    if (jump.flying.vertical || state.side) {
-                        FilterChip(state.side, { state.side = !state.side; state.selection = emptySet(); fit() }, { Text("Side view") })
+                    if (jump.flying.vertical || jump.flying.horizontal || state.side) {
+                        FilterChip(state.side, { state.side = !state.side; state.selection = emptySet(); fit() }, { Text(if (jump.flying.horizontal) "From behind" else "Side view") })
                     }
                 }
             }

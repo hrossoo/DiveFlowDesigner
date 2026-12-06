@@ -87,7 +87,11 @@ data class Pose(
 enum class View(val title: String) { TOP("From above"), SIDE("From the side"), BELOW("From below") }
 
 @Serializable
-data class Point(val name: String = "", val poses: List<Pose> = emptyList(), val view: View = View.TOP) {
+data class Point(
+    val name: String = "", val poses: List<Pose> = emptyList(), val view: View = View.TOP,
+    /** The frame before exit: everyone in their seat, drawn inside the cabin of their plane. */
+    val plane: Boolean = false,
+) {
     fun pose(slotId: Int): Pose? = poses.firstOrNull { it.slotId == slotId }
 }
 

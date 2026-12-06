@@ -640,4 +640,43 @@ class EngineTest {
         assertEquals(2.0, JumpLink.decode(JumpLink.encode(lifted)).points[0].pose(ids[0])!!.z, 1e-9)
         assertEquals(1.0, Ops.interpolate(jump.points[0], lifted.points[0], 0.5).pose(ids[0])!!.z, 1e-9)
     }
+
+    @Test
+    fun choosingAPlanePutsEveryoneInASeatAsTheFirstFrame() {
+        val (base, _) = Ops.addBlock(Jump(name = "Load"), Block.STAR, 6)
+        val plane = Aircraft(1, "Caravan", capacity = 4, abreast = 2)
+        val boarded = Boarding.apply(base.copy(aircraft = listOf(plane)))
+        assertEquals(2, boarded.points.size)
+        assertTrue(boarded.points[0].plane)
+        assertEquals(Boarding.NAME, boarded.points[0].name)
+        assertEquals(base.points[0].poses, boarded.points[1].poses)
+        // Four fit: each has a seat of their own inside the cabin. Two wait outside.
+        val seated = boarded.slots.filter { it.seat != null }
+        assertEquals(4, seated.size)
+        assertEquals(4, seated.map { it.seat }.toSet().size)
+        val cabin = Boarding.cabins(boarded).single()
+        for (s in boarded.slots) {
+            val p = Body.pos(boarded.points[0].pose(s.id)!!)
+            val inside = p.x > cabin.corner.x && p.x < cabin.corner.x + cabin.width && p.y > cabin.corner.y && p.y < cabin.corner.y + cabin.length
+            assertEquals(s.seat != null, inside, "slot ${s.id}")
+        }
+        // Doing it again changes nothing, the frame survives a link, and removing the plane removes the frame.
+        assertEquals(boarded, Boarding.apply(boarded))
+        assertTrue(JumpLink.decode(JumpLink.encode(boarded)).points[0].plane)
+        assertEquals(1, Boarding.apply(boarded.copy(aircraft = emptyList())).points.size)
+    }
+
+    @Test
+    fun stackedFlocksAreWallsSeenFromBehind() {
+        val poses = Ops.stackPoses(39)
+        assertEquals(39, poses.size)
+        assertTrue(poses.map { it.z }.toSet().size >= 6, "a 39-way should have several levels")
+        val (jump, _) = Ops.addPoses(Jump(name = "Stack", flying = Flying.WINGSUIT), poses, Stance.WINGSUIT)
+        val behind = Ops.sideView(jump, jump.points[0])
+        // From behind everyone keeps the wingsuit shape, and nobody hides anybody else.
+        assertTrue(behind.poses.all { it.stance == Stance.WINGSUIT })
+        for (a in behind.poses.indices) for (b in a + 1 until behind.poses.size) {
+            assertTrue((Body.pos(behind.poses[a]) - Body.pos(behind.poses[b])).len() > 2.0)
+        }
+    }
 }

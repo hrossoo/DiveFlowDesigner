@@ -27,6 +27,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -50,6 +51,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rosso.formationlab.engine.BigWay
 import com.rosso.formationlab.engine.Block
+import com.rosso.formationlab.engine.Boarding
+import com.rosso.formationlab.engine.Stance
 import com.rosso.formationlab.engine.Flying
 import com.rosso.formationlab.engine.Grips
 import com.rosso.formationlab.engine.Jump
@@ -135,7 +138,12 @@ private fun Root(incoming: String?, link: String?, onIncomingHandled: () -> Unit
             { screen = Screen.HOME }, { screen = Screen.SLOTS }, { screen = Screen.PLANES }, { screen = Screen.PRESENT },
         )
         screen == Screen.SLOTS && ed != null -> SlotsScreen(ed, store, { screen = Screen.PLANES }) { screen = Screen.EDITOR }
-        screen == Screen.PLANES && ed != null -> PlanesScreen(ed) { screen = Screen.EDITOR }
+        screen == Screen.PLANES && ed != null -> PlanesScreen(ed) {
+            // With a plane on the jump, the dive starts in it: everyone seated, as the first frame.
+            val boarded = Boarding.apply(ed.jump)
+            if (boarded != ed.jump) { ed.apply(boarded); if (boarded.points[0].plane) ed.pointIndex = 0 }
+            screen = Screen.EDITOR
+        }
         screen == Screen.PRESENT && ed != null -> PresentScreen(ed, backdrop) { screen = Screen.EDITOR }
         screen == Screen.BUILDER -> BuilderScreen(store, { screen = Screen.HOME }, { screen = Screen.HOME })
         screen == Screen.ONLINE -> OnlineScreen(online, store, collectionLink, signIn, ::open) { collectionLink = null; screen = Screen.HOME }
@@ -146,6 +154,8 @@ private fun Root(incoming: String?, link: String?, onIncomingHandled: () -> Unit
 private const val SOURCE_URL = "https://github.com/hrossoo/DiveFlowDesigner"
 private const val SUPPORT_URL = "https://github.com/sponsors/hrossoo"
 
+private const val MAX_START = 120
+
 /** The kinds of jump offered on the front page. [label] is used in the new jump's name. */
 private enum class Start(val title: String, val flying: Flying, val bigWay: Boolean = false, val label: String = title.lowercase()) {
     FS("FS sequentials (belly)", Flying.BELLY, label = "FS sequentials"),
@@ -155,6 +165,7 @@ private enum class Start(val title: String, val flying: Flying, val bigWay: Bool
     BIG_UP("Big-way head-up", Flying.HEAD_UP, bigWay = true),
     BIG_DOWN("Big-way head-down", Flying.HEAD_DOWN, bigWay = true),
     WINGSUIT(Flying.WINGSUIT.title, Flying.WINGSUIT),
+    WINGSUIT_STACK("Wingsuit stack (vertical)", Flying.WINGSUIT),
     CANOPY(Flying.CANOPY.title, Flying.CANOPY),
     XRW(Flying.XRW.title, Flying.XRW),
 }
@@ -182,7 +193,8 @@ private fun demoJump(): Jump {
 private fun HomeScreen(store: Store, online: Online, onSignIn: () -> Unit, onOnline: () -> Unit, onOpen: (String) -> Unit, onImport: (String) -> Unit, onBuilder: () -> Unit) {
     var entries by remember { mutableStateOf(store.list()) }
     var deleting by remember { mutableStateOf<Store.Entry?>(null) }
-    var baseSize by remember { mutableStateOf(4) }
+    var countText by remember { mutableStateOf("4") }
+    val baseSize = (countText.toIntOrNull() ?: 4).coerceIn(1, MAX_START)
     var kind by remember { mutableStateOf(Start.FS) }
     var bigBase by remember { mutableStateOf(8) }
     var spines by remember { mutableStateOf(2) }
@@ -264,9 +276,24 @@ private fun HomeScreen(store: Store, online: Online, onSignIn: () -> Unit, onOnl
                                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                                 )
                             } else {
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    listOf(4, 6, 10).forEach { n -> FilterChip(baseSize == n, { baseSize = n }, { Text("$n-way") }) }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OutlinedTextField(
+                                        countText, { t -> countText = t.filter { it.isDigit() }.take(3) }, Modifier.widthIn(max = 150.dp),
+                                        label = { Text("Jumpers") }, singleLine = true, isError = countText.toIntOrNull() !in 1..MAX_START,
+                                    )
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        listOf(4, 6, 8, 10).forEach { n -> FilterChip(baseSize == n, { countText = "$n" }, { Text("$n-way") }) }
+                                    }
                                 }
+                                Text(
+                                    if (countText.toIntOrNull() in 1..MAX_START) "Type any number from 1 to $MAX_START. You can still add or remove jumpers later."
+                                    else "Type how many jumpers are on the dive, from 1 to $MAX_START.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                                if (kind == Start.WINGSUIT_STACK) Text(
+                                    "A wall of rows one above the other. It opens seen from behind, where you drag flyers up, down and sideways; switch \"From behind\" off to see it from above.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
                                 if (kind.flying.vertical) Text(
                                     "In the editor, \"Side view\" shows the dive from the side, where you can drag jumpers up or down to stack a formation at different levels.",
                                     style = MaterialTheme.typography.bodySmall,
@@ -281,6 +308,10 @@ private fun HomeScreen(store: Store, online: Online, onSignIn: () -> Unit, onOnl
                                         return@Button
                                     }
                                     val name = "$baseSize-way ${kind.label}"
+                                    if (kind == Start.WINGSUIT_STACK) {
+                                        onOpen(store.create(Ops.addPoses(Jump(name = name, flying = baseFlying), Ops.stackPoses(baseSize), Stance.WINGSUIT).first))
+                                        return@Button
+                                    }
                                     // A round for grip flying; a vee for a flock; a diamond or wedge for canopies; side by side for XRW.
                                     val opening = when (baseFlying) {
                                         Flying.WINGSUIT -> Block.VEE

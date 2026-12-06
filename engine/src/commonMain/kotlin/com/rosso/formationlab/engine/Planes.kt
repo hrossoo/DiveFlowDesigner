@@ -109,3 +109,63 @@ object Seating {
         return occupants(jump, aircraftId).values.sortedWith(compareBy({ doorDistance(plane, it.seat!!) }, { it.id }))
     }
 }
+
+/**
+ * The frame before exit: the planes side by side, seen from above with the nose at the top, and
+ * everyone sitting in their seat. It is kept as the first point of the jump, so playing the dive
+ * starts in the plane.
+ */
+object Boarding {
+    /** One seat, in metres. */
+    const val SEAT = 0.8
+    private const val WALL = 0.25
+    private const val NOSE = 1.0
+    private const val GAP = 1.5
+    const val NAME = "In the plane"
+
+    /** A plane's cabin in the frame: its top-left corner and size, in metres. */
+    class Cabin(val aircraft: Aircraft, val corner: Vec, val width: Double, val length: Double) {
+        fun seat(n: Int): Vec = Vec(
+            corner.x + WALL + (Seating.col(aircraft, n) + 0.5) * SEAT,
+            corner.y + NOSE + (Seating.row(aircraft, n) + 0.5) * SEAT,
+        )
+    }
+
+    fun cabins(jump: Jump): List<Cabin> {
+        val sizes = jump.aircraft.map { a -> (a.abreast * SEAT + 2 * WALL) to (Seating.rows(a) * SEAT + NOSE + WALL) }
+        var x = -(sizes.sumOf { it.first } + GAP * (sizes.size - 1)) / 2
+        return jump.aircraft.mapIndexed { i, a ->
+            Cabin(a, Vec(x, -sizes[i].second / 2), sizes[i].first, sizes[i].second).also { x += sizes[i].first + GAP }
+        }
+    }
+
+    /**
+     * Makes the first point the plane frame. Anyone not yet on a plane goes on the first one with
+     * room, everyone without a seat gets the free seat nearest the door, and each jumper is put on
+     * their seat, sitting and facing the tail. With no planes on the jump, the frame is removed.
+     */
+    fun apply(jump: Jump): Jump {
+        val rest = jump.points.filter { !it.plane }
+        if (jump.aircraft.isEmpty() || rest.isEmpty()) return if (rest.isEmpty()) jump else jump.copy(points = rest)
+        // Fill planes in order with the people who have none.
+        val room = jump.aircraft.associate { a -> a.id to a.capacity - jump.slots.count { it.aircraftId == a.id } }.toMutableMap()
+        var loaded = jump.copy(slots = jump.slots.map { s ->
+            if (s.aircraftId != null) return@map s
+            val a = jump.aircraft.firstOrNull { (room[it.id] ?: 0) > 0 } ?: return@map s
+            room[a.id] = room.getValue(a.id) - 1
+            s.copy(aircraftId = a.id)
+        })
+        for (a in loaded.aircraft) loaded = Seating.autoSeat(loaded, a.id)
+        val cabins = cabins(loaded)
+        // People with no seat (the planes are full) wait in a line under the planes.
+        val bottom = cabins.maxOf { it.corner.y + it.length } + 1.2
+        var waiting = 0
+        val standing = loaded.slots.count { s -> s.seat == null || cabins.none { it.aircraft.id == s.aircraftId } }
+        val poses = loaded.slots.map { s ->
+            val cabin = cabins.firstOrNull { it.aircraft.id == s.aircraftId }
+            val at = if (cabin != null && s.seat != null) cabin.seat(s.seat) else Vec((waiting++ - (standing - 1) / 2.0) * SEAT, bottom)
+            Pose(s.id, at.x, at.y, 180.0, 0.5, 0.5, 20.0, 20.0, stance = Stance.SIT)
+        }
+        return loaded.copy(points = listOf(Point(NAME, poses, plane = true)) + rest)
+    }
+}

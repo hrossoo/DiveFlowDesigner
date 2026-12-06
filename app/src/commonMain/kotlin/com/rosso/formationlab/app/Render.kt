@@ -13,7 +13,10 @@ import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import com.rosso.formationlab.engine.Boarding
 import com.rosso.formationlab.engine.Body
+import com.rosso.formationlab.engine.DoorSide
+import com.rosso.formationlab.engine.Seating
 import com.rosso.formationlab.engine.HandReport
 import com.rosso.formationlab.engine.HandState
 import com.rosso.formationlab.engine.Jump
@@ -38,6 +41,10 @@ fun fitView(jump: Jump, points: List<Point>, w: Float, h: Float): ViewPort {
     var minX = -1.5; var maxX = 1.5; var minY = -1.5; var maxY = 1.5
     for (pt in points) for (p in pt.poses) for (v in Body.extent(p, jump.stanceOf(p))) {
         minX = min(minX, v.x); maxX = max(maxX, v.x); minY = min(minY, v.y); maxY = max(maxY, v.y)
+    }
+    if (points.any { it.plane }) for (cabin in Boarding.cabins(jump)) {
+        minX = min(minX, cabin.corner.x); maxX = max(maxX, cabin.corner.x + cabin.width)
+        minY = min(minY, cabin.corner.y - 0.8); maxY = max(maxY, cabin.corner.y + cabin.length)
     }
     jump.tunnelFt?.let { val r = it * Space.FT / 2; minX = min(minX, -r); maxX = max(maxX, r); minY = min(minY, -r); maxY = max(maxY, r) }
     val pad = 0.5
@@ -144,6 +151,30 @@ private fun figure(p: Pose, st: Stance, suit: Color): List<Part> {
     return parts
 }
 
+/** The cabins of the jump's planes, for the frame before exit: hull, door and name, nose at the top. */
+fun DrawScope.drawCabins(jump: Jump, vp: ViewPort, measurer: TextMeasurer, ink: Color) {
+    for (cabin in Boarding.cabins(jump)) {
+        val a = vp.screen(cabin.corner)
+        val b = vp.screen(cabin.corner + Vec(cabin.width, cabin.length))
+        val size = androidx.compose.ui.geometry.Size(b.x - a.x, b.y - a.y)
+        val round = androidx.compose.ui.geometry.CornerRadius(size.width * 0.3f)
+        drawRoundRect(ink.copy(alpha = 0.08f), a, size, round)
+        drawRoundRect(ink.copy(alpha = 0.7f), a, size, round, style = androidx.compose.ui.graphics.drawscope.Stroke(vp.scale * 0.06f))
+        // The door, as a bright bar on the side (or the tail) it is on.
+        val (row, _) = Seating.doorSeat(cabin.aircraft)
+        val mid = vp.screen(cabin.seat(row * cabin.aircraft.abreast)).y
+        val half = vp.scale * (cabin.aircraft.doorWidth / 2).toFloat()
+        val door = Color(0xFFFF9800)
+        val wide = vp.scale * 0.14f
+        when (cabin.aircraft.doorSide) {
+            DoorSide.LEFT -> drawLine(door, Offset(a.x, mid - half), Offset(a.x, mid + half), wide, androidx.compose.ui.graphics.StrokeCap.Round)
+            DoorSide.RIGHT -> drawLine(door, Offset(b.x, mid - half), Offset(b.x, mid + half), wide, androidx.compose.ui.graphics.StrokeCap.Round)
+            DoorSide.TAIL -> drawLine(door, Offset((a.x + b.x) / 2 - half, b.y), Offset((a.x + b.x) / 2 + half, b.y), wide, androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+        label(measurer, cabin.aircraft.name, Offset((a.x + b.x) / 2, a.y - vp.scale * 0.45f), vp.scale * 0.4f, ink, edge = false)
+    }
+}
+
 fun DrawScope.drawFormation(
     jump: Jump,
     point: Point,
@@ -156,6 +187,7 @@ fun DrawScope.drawFormation(
 ) {
     val s = vp.scale
     val origin = vp.screen(Vec.ZERO)
+    if (point.plane) drawCabins(jump, vp, measurer, ink)
     jump.tunnelFt?.let { ft ->
         val fits = Space.fitsTunnel(jump, point, ft)
         val c = if (fits) ACCENT else Color(0xFFE53935)

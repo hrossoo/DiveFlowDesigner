@@ -103,7 +103,7 @@ class EditorState(private val store: Store, val id: String, initial: Jump) {
     val point: Point get() = jump.points[pointIndex.coerceIn(0, jump.points.size - 1)]
 
     /** Looking from the side: jumpers show full length at their own level, and dragging changes the level. */
-    var side by mutableStateOf(false)
+    var side by mutableStateOf(initial.flying.horizontal && initial.points.any { pt -> pt.poses.any { it.z != 0.0 } })
 
     /** The current point as it is on screen: from above, or from the side. Taps and lassos are tested against this. */
     fun onScreen(): Point = if (side) Ops.sideView(jump, point) else point
