@@ -1,7 +1,6 @@
 # DiveFlowDesigner privacy notice (DRAFT, not yet published)
 
-This is a draft for the owner to review. Items in [square brackets] still need to be filled in.
-The "Accounts" section describes the online service, which is not live yet; it must not be
+This is a draft for the owner to review. The "Accounts" section describes the online service, which is not live yet; it must not be
 published as current until that service is switched on.
 
 ## The short version
@@ -21,7 +20,7 @@ needed to keep your jumps in your account and share them the way you ask.
 - **Website logs.** Like any website, the server that delivers skydive.rosso.ws records requests
   (time, page, IP address, browser type) to keep the service running and to block abuse. The site
   is delivered through Cloudflare, which processes the same request data. Logs are kept for
-  [retention period] and are not used to build profiles.
+  30 days and are not used to build profiles.
 - **No analytics, ads or third-party trackers** are used.
 
 ## Accounts (when the online service is available)
@@ -50,13 +49,16 @@ people involved are happy with that.
 **What we do not do.** We do not sell or rent your data, show ads, or use your content to train
 AI systems.
 
+**How long we keep it.** Jumps and collections in your account are kept until you delete them or
+delete your account. We do not remove them for inactivity.
+
 **Deleting your data.** You can delete any jump or collection at any time. "Delete account"
-removes your account and everything in it straight away. Backups that contain it are
-overwritten within [backup retention period].
+removes your account and everything in it straight away. Backups are kept on a rolling 7 days, so
+a deleted item is gone from backups within 7 days.
 
 ## Where data is kept
 
-The service runs on a server operated by the project's maintainer in [country]. Website traffic
+The service runs on a server operated by the project's maintainer in the United States. Website traffic
 passes through Cloudflare.
 
 ## Children
@@ -66,6 +68,6 @@ DiveFlowDesigner is not directed at children under 13, and accounts are not inte
 ## Changes and contact
 
 If this notice changes, the new version will be posted here with its date. Questions or requests
-about your data: [contact email address].
+about your data: skydive@rosso.ws.
 
-Last updated: [date]
+Last updated: 5 December 2026 (draft)
