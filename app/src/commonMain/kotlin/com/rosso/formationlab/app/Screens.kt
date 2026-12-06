@@ -135,7 +135,7 @@ fun SlotsScreen(state: EditorState, store: Store, onPlanes: () -> Unit, onBack: 
                     }
                 }
                 TextButton(onClick = onPlanes) { Text(if (jump.aircraft.isEmpty()) "Add planes" else "Planes, doors and seating") }
-                Text("Tip: in the editor, draw around a group and tap Plane to load them together.", style = MaterialTheme.typography.bodySmall)
+                Text("Tip: in the editor, draw around a group and choose \"Put the selected jumpers on a plane\" in the menu to load them together.", style = MaterialTheme.typography.bodySmall)
             }
             item { Text("Slots", style = MaterialTheme.typography.titleMedium) }
             items(jump.slots, key = { it.id }) { slot ->

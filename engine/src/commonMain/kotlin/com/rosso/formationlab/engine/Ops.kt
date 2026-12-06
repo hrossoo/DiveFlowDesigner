@@ -252,6 +252,25 @@ object Ops {
     }
 
     /** Rounds each selected jumper's heading to the nearest [step] degrees. */
+    /**
+     * Puts one hand of a jumper as near to [target] as a real arm allows. With [snap], a hand that
+     * ends up close to something it can hold lands exactly on it.
+     */
+    fun reachHand(jump: Jump, index: Int, slotId: Int, left: Boolean, target: Vec, snap: Boolean): Jump = editPoint(jump, index) { pt ->
+        val a = pt.pose(slotId) ?: return@editPoint pt
+        val s = jump.stanceOf(a)
+        if (!Body.hasArms(s)) return@editPoint pt
+        val raw = Body.reach(a, s, left, target)
+        var reach = Reach(raw.scale.coerceIn(Body.MIN_ARM, Body.MAX_ARM), raw.angle.coerceIn(-40.0, 170.0), true)
+        if (snap) {
+            val hand = Body.hand(Body.withHand(a, left, reach), s, left)
+            pt.poses.filter { it.slotId != slotId }.flatMap { Grips.holds(it, jump.stanceOf(it)) }
+                .filter { (it - hand).len() <= Body.DRAG_SNAP && Body.reach(a, s, left, it).ok }
+                .minByOrNull { (it - hand).len() }?.let { reach = Body.reach(a, s, left, it) }
+        }
+        pt.copy(poses = pt.poses.map { if (it.slotId == slotId) Body.withHand(it, left, reach) else it })
+    }
+
     fun snapHeadings(jump: Jump, index: Int, ids: Set<Int>, step: Double = 15.0): Jump =
         editPoses(jump, index, ids) { it.copy(heading = snapAngle(it.heading, step)) }
 

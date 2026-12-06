@@ -11,6 +11,7 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateRotation
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -76,7 +77,13 @@ import com.rosso.formationlab.engine.Stance
 import com.rosso.formationlab.engine.Vec
 import com.rosso.formationlab.engine.View
 import com.rosso.formationlab.engine.fixed
+import com.rosso.formationlab.engine.normDeg
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.max
 import kotlin.math.roundToInt
+import kotlin.math.sign
 
 private enum class Dlg { BLOCK, SYMMETRY, COLOR, STANCE, TUNNEL, RENAME, POINT_NAME, PLANE, VIEW, PUBLISH }
 
@@ -160,6 +167,7 @@ fun EditorScreen(
                         item("Tunnel size...") { dialog = Dlg.TUNNEL }
                         item("People and slots") { onSlots() }
                         item("Planes, doors and seating") { onPlanes() }
+                        if (sel.isNotEmpty()) item("Put the selected jumpers on a plane...") { dialog = Dlg.PLANE }
                         item("Present") { onPresent() }
                         HorizontalDivider()
                         item("Rename jump...") { dialog = Dlg.RENAME }
@@ -212,7 +220,6 @@ fun EditorScreen(
                             TextButton(onClick = { dialog = Dlg.COLOR }) { Text("Colour") }
                             TextButton(onClick = { dialog = Dlg.STANCE }) { Text("Position") }
                             TextButton(onClick = { dialog = Dlg.SYMMETRY }) { Text("Symmetry") }
-                            TextButton(onClick = { dialog = Dlg.PLANE }) { Text("Plane") }
                             TextButton(onClick = { state.apply(Ops.removeSlots(jump, sel)) }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
                         }
                         HorizontalDivider()
@@ -255,7 +262,15 @@ fun EditorScreen(
                     awaitEachGesture {
                         val down = awaitFirstDown()
                         val view = vp ?: return@awaitEachGesture
-                        val hit = if (lasso || playing) null else Ops.hit(state.onScreen(), view.world(down.position))
+                        val at = view.world(down.position)
+                        val busy = lasso || playing
+                        // A hand or the turn handle of the selection is picked up before the jumper underneath it.
+                        val hand = if (busy) null else state.handHandles(state.point).firstOrNull { (it.second - at).len() <= max(0.2, 22.0 / view.scale) }?.first
+                        val turning = if (busy || hand != null) null else state.rotateHandle(state.point)?.takeIf { (it - at).len() <= max(0.3, 26.0 / view.scale) }
+                        val pivot = Ops.centroid(state.point, state.selection)
+                        fun bearing(v: Vec) = atan2(v.x, -v.y) * 180 / PI
+                        var twist = 0f
+                        val hit = if (busy || hand != null || turning != null) null else Ops.hit(state.onScreen(), at)
                         var moved = false
                         var multi = false
                         val path = arrayListOf(down.position)
@@ -271,6 +286,9 @@ fun EditorScreen(
                                 multi = true
                                 state.dragDelta = Vec.ZERO
                                 lassoPath = emptyList()
+                                // Twisting two fingers turns the selection, once the twist is clearly meant.
+                                twist += ev.calculateRotation()
+                                if (state.selection.isNotEmpty() && !state.side && !busy && abs(twist) > 8f) state.rotDelta = (twist - 8f * sign(twist)).toDouble()
                                 val zoom = ev.calculateZoom()
                                 val pan = ev.calculatePan()
                                 val c = ev.calculateCentroid()
@@ -281,6 +299,8 @@ fun EditorScreen(
                                 val ch = pressed[0]
                                 if ((ch.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
                                 if (moved) when {
+                                    hand != null -> state.handDrag = Triple(state.selection.first(), hand, cur.world(ch.position))
+                                    turning != null -> state.rotDelta = normDeg(bearing(cur.world(ch.position) - pivot) - bearing(turning - pivot) + 180) - 180
                                     lasso -> { path += ch.position; lassoPath = path.toList() }
                                     hit != null -> state.dragDelta = cur.world(ch.position) - cur.world(down.position)
                                     else -> { val d = ch.position - ch.previousPosition; vp = cur.copy(cx = cur.cx + d.x, cy = cur.cy + d.y) }
@@ -290,7 +310,9 @@ fun EditorScreen(
                         }
                         val end = vp ?: view
                         when {
-                            multi -> Unit
+                            multi -> state.dropRotate(snap)
+                            hand != null -> state.dropHand()
+                            turning != null -> state.dropRotate(snap)
                             !moved && !lasso -> state.selection = when {
                                 hit == null -> emptySet()
                                 else -> setOf(hit)
@@ -299,6 +321,8 @@ fun EditorScreen(
                             hit != null && state.dragDelta != Vec.ZERO -> state.drop()
                         }
                         state.dragDelta = Vec.ZERO
+                        state.rotDelta = 0.0
+                        state.handDrag = null
                         lassoPath = emptyList()
                     }
                 }
@@ -306,6 +330,16 @@ fun EditorScreen(
                 val view = vp ?: return@Canvas
                 if (backdrop) drawBackdrop(view, dark)
                 drawFormation(jump, shown, view, measurer, if (anim == null) sel else emptySet(), grips, ink)
+                if (anim == null) {
+                    // Handles on the selection: one to turn it, and one on each hand of a single jumper.
+                    state.handHandles(shown).forEach { (_, h) -> drawCircle(ACCENT, max(11f, view.scale * 0.13f), view.screen(h), style = Stroke(max(3f, view.scale * 0.035f))) }
+                    state.rotateHandle(shown)?.let { h ->
+                        val o = view.screen(h)
+                        val r = max(13f, view.scale * 0.16f)
+                        drawCircle(ACCENT, r, o)
+                        drawArc(Color.White, -60f, 270f, false, Offset(o.x - r * 0.5f, o.y - r * 0.5f), androidx.compose.ui.geometry.Size(r, r), style = Stroke(r * 0.2f))
+                    }
+                }
                 if (lassoPath.size > 1) {
                     val p = Path().apply { moveTo(lassoPath[0].x, lassoPath[0].y); lassoPath.drop(1).forEach { lineTo(it.x, it.y) } }
                     drawPath(p, ink, style = Stroke(3f))
@@ -327,6 +361,7 @@ fun EditorScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(state.snapGrid, { state.toggleSnapGrid() }, { Text("Snap to grid") })
                     FilterChip(state.snapGrip, { state.toggleSnapGrip() }, { Text("Snap to grips") })
+                    FilterChip(state.autoGrip, { state.toggleAutoGrip() }, { Text("Auto grips") })
                     // Vertical dives can be stacked at different levels, which only shows from the side.
                     if (jump.flying.vertical || jump.flying.horizontal || state.side) {
                         FilterChip(state.side, { state.side = !state.side; state.selection = emptySet(); fit() }, { Text(if (jump.flying.horizontal) "From behind" else "Side view") })

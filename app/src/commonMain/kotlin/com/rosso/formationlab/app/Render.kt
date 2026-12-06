@@ -124,6 +124,8 @@ private fun figure(p: Pose, st: Stance, suit: Color): List<Part> {
             if (perp.dot(Body.fwd(p)) > 0) perp *= -1.0
             val elbow = (sh + hand) * 0.5 + perp * (0.16 * (1 - d / (Body.ARM * Body.MAX_ARM)).coerceIn(0.0, 1.0))
             bar(sh, elbow, 0.15, limb); bar(elbow, hand, 0.13, limb)
+            // Belly suits have grippers on the upper arm: where a teammate takes an arm grip.
+            if (st == Stance.BELLY) bar(sh + (elbow - sh) * 0.35, sh + (elbow - sh) * 0.85, 0.105, tint(suit, 0.72f))
             parts += disc(hand, 0.075, GLOVE)
         }
     }
@@ -135,6 +137,8 @@ private fun figure(p: Pose, st: Stance, suit: Color): List<Part> {
                 val shin = ankle - knee
                 bar(Body.at(p, -0.28, if (k == 0) -0.13 else 0.13), knee, 0.18, limb)
                 bar(knee, ankle, 0.16, limb)
+                // ... and on the lower leg, between knee and ankle: the leg grip.
+                if (st == Stance.BELLY) bar(knee + shin * 0.22, knee + shin * 0.72, 0.11, tint(suit, 0.72f))
                 bar(ankle, ankle + shin * (0.13 / shin.len()), 0.14, BOOT)
             }
             arms()

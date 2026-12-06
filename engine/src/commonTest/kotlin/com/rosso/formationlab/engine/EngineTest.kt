@@ -697,4 +697,38 @@ class EngineTest {
         val held = report.count { it.state == HandState.GRIPPED }
         assertTrue(held >= 6, "only $held of 8 hands meet in the side view")
     }
+
+    @Test
+    fun movingAJumperAwayLetsGoAndMovingBackTakesTheGripsAgain() {
+        val (jump, ids) = Ops.addBlock(Jump(name = "Star"), Block.STAR, 4)
+        fun gripped(j: Jump) = Grips.report(j, j.points[0]).count { it.state == HandState.GRIPPED }
+        assertEquals(8, gripped(jump))
+        val one = setOf(ids[0])
+        // Fly one jumper well away: their hands and the two hands that held them relax; the other grips stay.
+        val away = Ops.move(jump, 0, one, Vec(0.0, -3.0))
+        val apart = away.copy(points = listOf(Grips.settle(away, jump.points[0], away.points[0], one)))
+        assertEquals(4, gripped(apart))
+        val loose = apart.points[0].pose(ids[0])!!
+        assertEquals(1.0, loose.leftArm, 1e-9); assertEquals(45.0, loose.leftAngle, 1e-9)
+        // Fly them back: all eight hands hold again, without anyone pressing "take grips".
+        val back = Ops.move(apart, 0, one, Vec(0.0, 3.0))
+        val closed = back.copy(points = listOf(Grips.settle(back, apart.points[0], back.points[0], one)))
+        assertEquals(8, gripped(closed))
+    }
+
+    @Test
+    fun aDraggedHandStaysWithinReachAndLandsOnANearbyGrip() {
+        val (jump, ids) = Ops.addBlock(Jump(name = "Pair"), Block.LINE, 2)
+        val a = jump.points[0].pose(ids[0])!!
+        // Pulled far beyond reach: the arm stretches only as far as an arm can.
+        val far = Ops.reachHand(jump, 0, ids[0], left = false, target = Vec(a.x + 9.0, a.y), snap = false)
+        val stretched = far.points[0].pose(ids[0])!!
+        assertEquals(Body.MAX_ARM, stretched.rightArm, 1e-9)
+        // Dropped just beside the other jumper's shoulder: it lands on it.
+        val b = jump.points[0].pose(ids[1])!!
+        val shoulder = Body.shoulder(b, Stance.BELLY, true)
+        val near = Ops.reachHand(jump, 0, ids[0], left = false, target = shoulder + Vec(0.1, 0.05), snap = true)
+        val hand = Body.hand(near.points[0].pose(ids[0])!!, Stance.BELLY, false)
+        assertTrue((hand - shoulder).len() < 1e-6, "the hand should land on the shoulder")
+    }
 }

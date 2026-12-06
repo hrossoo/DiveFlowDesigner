@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import com.rosso.formationlab.engine.Body
 import com.rosso.formationlab.engine.DesignerFile
 import com.rosso.formationlab.engine.DivePool
+import com.rosso.formationlab.engine.Grips
 import com.rosso.formationlab.engine.History
 import com.rosso.formationlab.engine.Jump
 import com.rosso.formationlab.engine.JumpFile
@@ -73,6 +74,11 @@ class Store(private val storage: Storage) {
         get() = readFlag("snapGrid", default = false)
         set(on) = writeFlag("snapGrid", on)
 
+    /** After a jumper is moved or turned, hands take the grips in reach and let go of the ones out of reach. */
+    var autoGrip: Boolean
+        get() = readFlag("autoGrip", default = true)
+        set(on) = writeFlag("autoGrip", on)
+
     /** Dragged jumpers jump onto a grip when a hand comes close to one. */
     var snapGrip: Boolean
         get() = readFlag("snapGrip", default = true)
@@ -93,6 +99,51 @@ class EditorState(private val store: Store, val id: String, initial: Jump) {
 
     fun toggleSnapGrid() { snapGrid = !snapGrid; store.snapGrid = snapGrid }
     fun toggleSnapGrip() { snapGrip = !snapGrip; store.snapGrip = snapGrip }
+    var autoGrip by mutableStateOf(store.autoGrip); private set
+    fun toggleAutoGrip() { autoGrip = !autoGrip; store.autoGrip = autoGrip }
+
+    /** How far the selection is being turned by a gesture that has not been released yet, in degrees. */
+    var rotDelta by mutableStateOf(0.0)
+    /** A hand being dragged: whose, which one, and where the finger is. */
+    var handDrag by mutableStateOf<Triple<Int, Boolean, Vec>?>(null)
+
+    /** [after], with the grips of the moved jumpers tidied if that is switched on. */
+    private fun settled(after: Jump): Jump =
+        if (!autoGrip) after else after.copy(points = after.points.mapIndexed { i, p -> if (i == pointIndex) Grips.settle(after, point, p, selection) else p })
+
+    /** Where the turn handle sits for the current selection in [shown], or null if there is none. */
+    fun rotateHandle(shown: Point): Vec? {
+        if (side || shown.plane) return null
+        val poses = shown.poses.filter { it.slotId in selection }
+        if (poses.isEmpty()) return null
+        if (poses.size == 1) return Body.pos(poses[0]) + Body.fwd(poses[0]) * (if (jump.stanceOf(poses[0]).vertical) 0.75 else 1.08)
+        val c = Ops.centroid(shown, selection)
+        return c + Vec(0.0, -(poses.maxOf { (Body.pos(it) - c).len() } + 1.1)).rotate(rotDelta)
+    }
+
+    /** The hands that can be dragged: those of a single selected jumper with arms. Left first. */
+    fun handHandles(shown: Point): List<Pair<Boolean, Vec>> {
+        if (side || shown.plane || selection.size != 1) return emptyList()
+        val p = shown.pose(selection.first()) ?: return emptyList()
+        val s = jump.stanceOf(p)
+        return if (Body.hasArms(s)) listOf(true to Body.hand(p, s, true), false to Body.hand(p, s, false)) else emptyList()
+    }
+
+    /** Applies the turn in progress. */
+    fun dropRotate(snapHeadings: Boolean) {
+        if (rotDelta == 0.0) return
+        var next = Ops.rotate(jump, pointIndex, selection, rotDelta)
+        if (snapHeadings && selection.size == 1) next = Ops.snapHeadings(next, pointIndex, selection)
+        rotDelta = 0.0
+        apply(settled(next))
+    }
+
+    /** Applies the hand being dragged: it lands on a grip if it was dropped close to one. */
+    fun dropHand() {
+        val (id, left, at) = handDrag ?: return
+        handDrag = null
+        apply(Ops.reachHand(jump, pointIndex, id, left, at, snap = true))
+    }
 
     /** The drag as it will be applied, after grid and grip snapping. */
     fun dragOffset(): Vec =
@@ -111,13 +162,18 @@ class EditorState(private val store: Store, val id: String, initial: Jump) {
     /** The current point, with the selection shifted by a drag that has not been dropped yet. */
     fun shown(): Point = when {
         side -> Ops.sideView(jump, if (dragDelta == Vec.ZERO) point else Ops.moveSide(jump, pointIndex, selection, dragDelta).points[pointIndex])
-        dragDelta == Vec.ZERO -> point
-        else -> Ops.move(jump, pointIndex, selection, dragOffset()).points[pointIndex]
+        else -> {
+            var j = jump
+            if (dragDelta != Vec.ZERO) j = settled(Ops.move(j, pointIndex, selection, dragOffset()))
+            if (rotDelta != 0.0) j = settled(Ops.rotate(j, pointIndex, selection, rotDelta))
+            handDrag?.let { (id, left, at) -> j = Ops.reachHand(j, pointIndex, id, left, at, snap = true) }
+            j.points[pointIndex]
+        }
     }
 
     /** Applies the drag in progress. */
     fun drop() {
-        val next = if (side) Ops.moveSide(jump, pointIndex, selection, dragDelta) else Ops.move(jump, pointIndex, selection, dragOffset())
+        val next = if (side) Ops.moveSide(jump, pointIndex, selection, dragDelta) else settled(Ops.move(jump, pointIndex, selection, dragOffset()))
         dragDelta = Vec.ZERO
         apply(next)
     }
