@@ -45,6 +45,8 @@
         if (e) e.textContent = 'DiveFlowDesigner is taking a long time to start. It needs a recent browser: Chrome 119, Firefox 120 or Safari 18.2, or newer.';
     }, 20000);
 </script>
-<script type="application/javascript" src="formationlab.js"></script>
+<!-- The ?v= must change with every release: browsers may keep the script for hours, and a new
+     address is the only thing that makes them fetch the new one straight away. -->
+<script type="application/javascript" src="formationlab.js?v=0.7.2"></script>
 </body>
 </html>
