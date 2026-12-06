@@ -102,6 +102,29 @@ object Ops {
     fun move(jump: Jump, index: Int, ids: Set<Int>, d: Vec): Jump =
         editPoses(jump, index, ids) { it.copy(x = it.x + d.x, y = it.y + d.y) }
 
+    /** A drag made in the side view: across the screen moves sideways, up the screen moves to a higher level. */
+    fun moveSide(jump: Jump, index: Int, ids: Set<Int>, d: Vec): Jump =
+        editPoses(jump, index, ids) { it.copy(x = it.x + d.x, z = it.z - d.y) }
+
+    /**
+     * The point as seen from the side, by someone standing at the bottom edge of the top view:
+     * left and right stay as they are, and height replaces depth. Everyone is drawn full length,
+     * upright if they fly head-up, upside down if head-down, lying flat otherwise. People further
+     * away come first, so nearer ones are drawn over them.
+     */
+    fun sideView(jump: Jump, point: Point): Point = point.copy(
+        view = View.SIDE,
+        poses = point.poses.sortedBy { it.y }.map { p ->
+            val turn = when (jump.stanceOf(p)) {
+                Stance.SIT, Stance.STAND -> 0.0
+                Stance.HEAD_DOWN -> 180.0
+                Stance.BACK -> 270.0
+                else -> 90.0
+            }
+            Pose(p.slotId, p.x, -p.z, turn, stance = Stance.FULL)
+        },
+    )
+
     /**
      * Adjusts a drag so the result is tidy. With [grid], the jumper being held ([anchor]) lands on
      * the nearest grid crossing. With [grip], if a hand ends up close to something it could hold
@@ -226,7 +249,7 @@ object Ops {
             val q = b.pose(p.slotId) ?: return@map p
             fun mix(u: Double, v: Double) = u + (v - u) * t
             p.copy(
-                x = mix(p.x, q.x), y = mix(p.y, q.y),
+                x = mix(p.x, q.x), y = mix(p.y, q.y), z = mix(p.z, q.z),
                 heading = normDeg(p.heading + normDeg(q.heading - p.heading) * t),
                 leftArm = mix(p.leftArm, q.leftArm), rightArm = mix(p.rightArm, q.rightArm),
                 leftAngle = mix(p.leftAngle, q.leftAngle), rightAngle = mix(p.rightAngle, q.rightAngle),

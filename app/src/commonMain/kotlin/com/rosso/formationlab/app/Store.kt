@@ -102,8 +102,25 @@ class EditorState(private val store: Store, val id: String, initial: Jump) {
 
     val point: Point get() = jump.points[pointIndex.coerceIn(0, jump.points.size - 1)]
 
+    /** Looking from the side: jumpers show full length at their own level, and dragging changes the level. */
+    var side by mutableStateOf(false)
+
+    /** The current point as it is on screen: from above, or from the side. Taps and lassos are tested against this. */
+    fun onScreen(): Point = if (side) Ops.sideView(jump, point) else point
+
     /** The current point, with the selection shifted by a drag that has not been dropped yet. */
-    fun shown(): Point = if (dragDelta == Vec.ZERO) point else Ops.move(jump, pointIndex, selection, dragOffset()).points[pointIndex]
+    fun shown(): Point = when {
+        side -> Ops.sideView(jump, if (dragDelta == Vec.ZERO) point else Ops.moveSide(jump, pointIndex, selection, dragDelta).points[pointIndex])
+        dragDelta == Vec.ZERO -> point
+        else -> Ops.move(jump, pointIndex, selection, dragOffset()).points[pointIndex]
+    }
+
+    /** Applies the drag in progress. */
+    fun drop() {
+        val next = if (side) Ops.moveSide(jump, pointIndex, selection, dragDelta) else Ops.move(jump, pointIndex, selection, dragOffset())
+        dragDelta = Vec.ZERO
+        apply(next)
+    }
 
     fun apply(next: Jump) { history.push(next); sync() }
     fun undo() { history.undo(); sync() }

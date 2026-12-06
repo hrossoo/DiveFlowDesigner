@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -43,8 +44,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rosso.formationlab.engine.BigWay
 import com.rosso.formationlab.engine.Block
 import com.rosso.formationlab.engine.Flying
 import com.rosso.formationlab.engine.Grips
@@ -142,6 +145,28 @@ private fun Root(incoming: String?, link: String?, onIncomingHandled: () -> Unit
 private const val SOURCE_URL = "https://github.com/hrossoo/DiveFlowDesigner"
 private const val SUPPORT_URL = "https://github.com/sponsors/hrossoo"
 
+/** The kinds of jump offered on the front page. [label] is used in the new jump's name. */
+private enum class Start(val title: String, val flying: Flying, val bigWay: Boolean = false, val label: String = title.lowercase()) {
+    FS("FS sequentials (belly)", Flying.BELLY, label = "FS sequentials"),
+    HEAD_UP("Head-up sequentials", Flying.HEAD_UP),
+    HEAD_DOWN("Head-down sequentials", Flying.HEAD_DOWN),
+    MIXED("Mixed sequentials", Flying.MIXED),
+    BIG_UP("Big-way head-up", Flying.HEAD_UP, bigWay = true),
+    BIG_DOWN("Big-way head-down", Flying.HEAD_DOWN, bigWay = true),
+    WINGSUIT(Flying.WINGSUIT.title, Flying.WINGSUIT),
+    CANOPY(Flying.CANOPY.title, Flying.CANOPY),
+    XRW(Flying.XRW.title, Flying.XRW),
+}
+
+/** A number with minus and plus buttons. */
+@Composable
+private fun Stepper(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+    TextButton(onClick = { onChange(value - 1) }, enabled = value > range.first) { Text("-", style = MaterialTheme.typography.titleLarge) }
+    Text("$value", Modifier.widthIn(min = 28.dp), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+    TextButton(onClick = { onChange(value + 1) }, enabled = value < range.last) { Text("+", style = MaterialTheme.typography.titleLarge) }
+}
+
 /** A short three-point dive used for the moving preview on the front page. */
 private fun demoJump(): Jump {
     val (base, ids) = Ops.addBlock(Jump(name = "Preview"), Block.STAR, 8)
@@ -157,7 +182,11 @@ private fun HomeScreen(store: Store, online: Online, onSignIn: () -> Unit, onOnl
     var entries by remember { mutableStateOf(store.list()) }
     var deleting by remember { mutableStateOf<Store.Entry?>(null) }
     var baseSize by remember { mutableStateOf(4) }
-    var baseFlying by remember { mutableStateOf(Flying.BELLY) }
+    var kind by remember { mutableStateOf(Start.FS) }
+    var bigBase by remember { mutableStateOf(8) }
+    var spines by remember { mutableStateOf(2) }
+    var spineLength by remember { mutableStateOf(4) }
+    var ribs by remember { mutableStateOf(4) }
     val pickFile = rememberFilePicker(onImport)
     val measurer = rememberTextMeasurer()
     val links = LocalUriHandler.current
@@ -199,20 +228,47 @@ private fun HomeScreen(store: Store, online: Online, onSignIn: () -> Unit, onOnl
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Start a jump", style = MaterialTheme.typography.titleLarge)
-                            Text("Pick how many are in the base and how the group flies. Jumpers you add later match it.", style = MaterialTheme.typography.bodyMedium)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(4, 6, 10).forEach { n -> FilterChip(baseSize == n, { baseSize = n }, { Text("$n-way") }) }
+                            Text("Sequentials: a dive with several points. Jumpers you add later fly the same way.", style = MaterialTheme.typography.bodyMedium)
+                            @Composable fun kinds(list: List<Start>) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                list.forEach { k -> FilterChip(kind == k, { kind = k }, { Text(k.title) }) }
                             }
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Flying.entries.filter { !it.horizontal }.forEach { f -> FilterChip(baseFlying == f, { baseFlying = f }, { Text(f.title) }) }
-                            }
+                            kinds(Start.entries.filter { !it.bigWay && !it.flying.horizontal })
+                            Text("Big-ways: a round base, spines running out from it, and ribs docked on the spines.", style = MaterialTheme.typography.bodyMedium)
+                            kinds(Start.entries.filter { it.bigWay })
                             Text("Or fly it horizontally:", style = MaterialTheme.typography.bodyMedium)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Flying.entries.filter { it.horizontal }.forEach { f -> FilterChip(baseFlying == f, { baseFlying = f }, { Text(f.title) }) }
+                            kinds(Start.entries.filter { it.flying.horizontal })
+                            HorizontalDivider()
+                            if (kind.bigWay) {
+                                Text("People in the base", style = MaterialTheme.typography.bodyMedium)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(4, 6, 8, 12, 20, 40).forEach { n -> FilterChip(bigBase == n, { bigBase = n }, { Text("$n") }) }
+                                }
+                                Stepper("Spines", spines, 0..BigWay.MAX_SPINES) { spines = it }
+                                Stepper("Stingers on each spine", spineLength, 1..BigWay.MAX_LENGTH) { spineLength = it; ribs = ribs.coerceAtMost(it) }
+                                Stepper("Ribs on each spine", ribs, 0..spineLength) { ribs = it }
+                                Text(
+                                    "${BigWay.count(bigBase, spines, spineLength, ribs)} jumpers. Spines are paired, and the ribs dock between the two spines of a pair. " +
+                                        "A rib docks on a stinger, so a spine cannot have more ribs than stingers.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            } else {
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(4, 6, 10).forEach { n -> FilterChip(baseSize == n, { baseSize = n }, { Text("$n-way") }) }
+                                }
+                                if (kind.flying.vertical) Text(
+                                    "In the editor, \"Side view\" shows the dive from the side, where you can drag jumpers up or down to stack a formation at different levels.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
                             }
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
                                 Button(onClick = {
-                                    val name = "$baseSize-way ${baseFlying.title.lowercase()}"
+                                    val baseFlying = kind.flying
+                                    if (kind.bigWay) {
+                                        val n = BigWay.count(bigBase, spines, spineLength, ribs)
+                                        onOpen(store.create(BigWay.jump("$n-way ${kind.title.lowercase()}", baseFlying, bigBase, spines, spineLength, ribs)))
+                                        return@Button
+                                    }
+                                    val name = "$baseSize-way ${kind.label}"
                                     // A round for grip flying; a vee for a flock; a diamond or wedge for canopies; side by side for XRW.
                                     val opening = when (baseFlying) {
                                         Flying.WINGSUIT -> Block.VEE
@@ -249,7 +305,8 @@ private fun HomeScreen(store: Store, online: Online, onSignIn: () -> Unit, onOnl
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
-                            "Build formations" to "Drag jumpers into place or drop in a ready-made star, donut, diamond, zipper or line. Hands turn green when a grip closes. Fly it belly, head-up, head-down or mixed.",
+                            "Build formations" to "Drag jumpers into place or drop in a ready-made star, donut, diamond, zipper or line. Hands turn green when a grip closes. Fly it belly, head-up, head-down or mixed, and draw vertical dives from the side too.",
+                            "Build a big-way" to "Start from a round base with as many spines and ribs as you ask for, head-up or head-down, then adjust it by hand.",
                             "Fly it horizontally" to "Plan wingsuit flocks, canopy formations (CRW) and XRW with slot formations: vee, echelon, line abreast, stack, wedge and diamond.",
                             "Sequence the dive" to "Add points, play the moves between them, and let the puzzler re-slot people so everyone flies the shortest way.",
                             "Load the plane" to "Pick the aircraft, compare door sizes side by side, and seat the load so the right people are by the door.",

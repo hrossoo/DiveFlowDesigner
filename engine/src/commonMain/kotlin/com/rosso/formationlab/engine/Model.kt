@@ -32,6 +32,9 @@ enum class Flying(val title: String) {
     /** Horizontal flying: wingsuits and canopies travel across the sky and fly slots, not grips. */
     val horizontal get() = this == WINGSUIT || this == CANOPY || this == XRW
 
+    /** Vertical flying: head-up, head-down or both, where formations can be stacked at different levels. */
+    val vertical get() = this == HEAD_UP || this == HEAD_DOWN || this == MIXED
+
     /**
      * Body position of the n-th flyer on the jump, counting from 0. Mixed alternates head-up and
      * head-down. XRW starts with a canopy and adds wingsuits around it.
@@ -75,6 +78,8 @@ data class Pose(
     val rightAngle: Double = 45.0,
     /** Body position in this point only, when it differs from the slot's usual one (as in VFS and MFS). */
     val stance: Stance? = null,
+    /** Height above the level of the formation, in metres (up is positive). Only shows in the side view. */
+    val z: Double = 0.0,
 )
 
 /** Where a point is looked at from. Most are seen from above; MFS also draws some from the side or from below. */

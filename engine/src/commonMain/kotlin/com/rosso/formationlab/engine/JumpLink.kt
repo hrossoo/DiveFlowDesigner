@@ -55,6 +55,7 @@ object JumpLink {
         jump.aircraft.forEach { w.uint(it.floaters) }
         jump.points.forEach { pt -> pt.poses.forEach { w.optional(it.stance?.ordinal) } }
         jump.points.forEach { w.uint(it.view.ordinal) }
+        jump.points.forEach { pt -> pt.poses.forEach { w.int(scaled(it.z, 100)) } }
         return base64(w.bytes.toByteArray())
     }
 
@@ -83,7 +84,9 @@ object JumpLink {
         val posed = points.map { pt -> pt.copy(poses = pt.poses.map { p -> if (r.at < r.data.size) p.copy(stance = r.optional()?.let { Stance.entries[it] }) else p }) }
         // Also added later: where each point is seen from.
         val viewed = posed.map { pt -> if (r.at < r.data.size) pt.copy(view = View.entries[r.uint()]) else pt }
-        return Jump(name = name, slots = slots, points = viewed, roster = roster, aircraft = planes, tunnelFt = tunnel, load = load, flying = flying)
+        // Also added later: each jumper's height, for the side view.
+        val raised = viewed.map { pt -> pt.copy(poses = pt.poses.map { p -> if (r.at < r.data.size) p.copy(z = r.int() / 100.0) else p }) }
+        return Jump(name = name, slots = slots, points = raised, roster = roster, aircraft = planes, tunnelFt = tunnel, load = load, flying = flying)
     }
 
     private fun base64(data: ByteArray): String = buildString {

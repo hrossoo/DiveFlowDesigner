@@ -100,7 +100,9 @@ fun EditorScreen(
     var anim by remember { mutableStateOf<Float?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
 
-    fun fit() { if (size.width > 0) vp = fitView(jump, jump.points, size.width.toFloat(), size.height.toFloat()) }
+    fun fit() {
+        if (size.width > 0) vp = fitView(jump, if (state.side) jump.points.map { Ops.sideView(jump, it) } else jump.points, size.width.toFloat(), size.height.toFloat())
+    }
     LaunchedEffect(size) { if (vp == null) fit() }
 
     // Play the dive from the current point (or from the start if already at the end).
@@ -119,10 +121,10 @@ fun EditorScreen(
 
     val shown = anim?.let { a ->
         val i = a.toInt().coerceIn(0, jump.points.size - 2)
-        Ops.interpolate(jump.points[i], jump.points[i + 1], (a - i).toDouble())
+        Ops.interpolate(jump.points[i], jump.points[i + 1], (a - i).toDouble()).let { if (state.side) Ops.sideView(jump, it) else it }
     } ?: state.shown()
     val settled = anim == null && state.dragDelta == Vec.ZERO
-    val grips = remember(jump, state.pointIndex, settled) { if (settled) Grips.report(jump, state.point) else emptyList() }
+    val grips = remember(jump, state.pointIndex, settled, state.side) { if (settled && !state.side) Grips.report(jump, state.point) else emptyList() }
     val sel = state.selection
 
     Scaffold(
@@ -251,7 +253,7 @@ fun EditorScreen(
                     awaitEachGesture {
                         val down = awaitFirstDown()
                         val view = vp ?: return@awaitEachGesture
-                        val hit = if (lasso || playing) null else Ops.hit(state.point, view.world(down.position))
+                        val hit = if (lasso || playing) null else Ops.hit(state.onScreen(), view.world(down.position))
                         var moved = false
                         var multi = false
                         val path = arrayListOf(down.position)
@@ -291,12 +293,8 @@ fun EditorScreen(
                                 hit == null -> emptySet()
                                 else -> setOf(hit)
                             }
-                            lasso && moved -> state.selection = Ops.inside(state.point, path.map { end.world(it) })
-                            hit != null && state.dragDelta != Vec.ZERO -> {
-                                val d = state.dragOffset()
-                                state.dragDelta = Vec.ZERO
-                                state.apply(Ops.move(state.jump, state.pointIndex, state.selection, d))
-                            }
+                            lasso && moved -> state.selection = Ops.inside(state.onScreen(), path.map { end.world(it) })
+                            hit != null && state.dragDelta != Vec.ZERO -> state.drop()
                         }
                         state.dragDelta = Vec.ZERO
                         lassoPath = emptyList()
@@ -315,7 +313,8 @@ fun EditorScreen(
             val status = buildString {
                 append("${jump.slots.size} jumpers")
                 if (state.point.name.isNotBlank()) append(" · ${state.point.name}")
-                if (state.point.view != View.TOP) append(" · ${state.point.view.title.lowercase()}")
+                if (state.side) append(" · side view: drag up or down to set a jumper's level")
+                else if (state.point.view != View.TOP) append(" · ${state.point.view.title.lowercase()}")
                 if (open > 0) append(" · $open grip(s) can close")
                 jump.tunnelFt?.let { append(if (Space.fitsTunnel(jump, state.point, it)) " · fits ${it.roundToInt()} ft tunnel" else " · too big for ${it.roundToInt()} ft tunnel") }
                 if (lasso) append(" · draw around jumpers to select")
@@ -326,6 +325,10 @@ fun EditorScreen(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(state.snapGrid, { state.toggleSnapGrid() }, { Text("Snap to grid") })
                     FilterChip(state.snapGrip, { state.toggleSnapGrip() }, { Text("Snap to grips") })
+                    // Vertical dives can be stacked at different levels, which only shows from the side.
+                    if (jump.flying.vertical || state.side) {
+                        FilterChip(state.side, { state.side = !state.side; state.selection = emptySet(); fit() }, { Text("Side view") })
+                    }
                 }
             }
             if (jump.slots.isEmpty()) Text(

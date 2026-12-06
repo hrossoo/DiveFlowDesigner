@@ -586,4 +586,51 @@ class EngineTest {
         // An older file with no view is seen from above.
         assertEquals(View.TOP, JumpFile.decode("""{"name":"x","points":[{"poses":[]}]}""").points[0].view)
     }
+
+    @Test
+    fun bigWayHasABaseSpinesAndRibsBetweenPairedSpines() {
+        val poses = BigWay.poses(base = 8, spines = 2, length = 4, ribs = 4, stance = Stance.HEAD_DOWN)
+        assertEquals(BigWay.count(8, 2, 4, 4), poses.size)
+        assertEquals(8 + 2 * (4 + 4), poses.size)
+        // Nobody overlaps anybody else.
+        for (a in poses.indices) for (b in a + 1 until poses.size) {
+            assertTrue((Body.pos(poses[a]) - Body.pos(poses[b])).len() > 0.7, "jumpers $a and $b overlap")
+        }
+        // The ribs of both spines sit between the two spines: closer to the other spine than their own stinger is.
+        val first = poses.subList(8, 16)
+        val second = poses.subList(16, 24)
+        for (k in 0 until 4) {
+            val gapOfStingers = (Body.pos(first[k]) - Body.pos(second[k])).len()
+            assertTrue((Body.pos(first[4 + k]) - Body.pos(second[k])).len() < gapOfStingers)
+            assertTrue((Body.pos(second[4 + k]) - Body.pos(first[k])).len() < gapOfStingers)
+        }
+        // Any number of spines and ribs can be asked for, and ribs never outnumber the stingers they dock on.
+        assertEquals(40 + 7 * (5 + 3), BigWay.poses(40, 7, 5, 3, Stance.SIT).size)
+        assertEquals(6 + 3 * (2 + 2), BigWay.poses(6, 3, 2, 9, Stance.SIT).size)
+        assertEquals(12, BigWay.jump("Test", Flying.HEAD_UP, 4, 2, 2, 2).slots.size)
+    }
+
+    @Test
+    fun sideViewShowsLevelsAndDraggingUpRaisesAJumper() {
+        val (jump, ids) = Ops.addBlock(Jump(name = "Stack", flying = Flying.MIXED), Block.STAR, 4, Vec.ZERO, Flying.MIXED)
+        // Dragging up the screen (negative y) in the side view lifts the jumper and leaves the top view alone.
+        val lifted = Ops.moveSide(jump, 0, setOf(ids[0]), Vec(0.5, -2.0))
+        val before = jump.points[0].pose(ids[0])!!
+        val after = lifted.points[0].pose(ids[0])!!
+        assertEquals(2.0, after.z, 1e-9)
+        assertEquals(before.x + 0.5, after.x, 1e-9)
+        assertEquals(before.y, after.y, 1e-9)
+        val side = Ops.sideView(lifted, lifted.points[0])
+        assertEquals(View.SIDE, side.view)
+        assertEquals(-2.0, side.pose(ids[0])!!.y, 1e-9)
+        assertEquals(0.0, side.pose(ids[1])!!.y, 1e-9)
+        // Mixed alternates head-up and head-down: upright, then upside down.
+        assertEquals(0.0, side.pose(ids[0])!!.heading, 1e-9)
+        assertEquals(180.0, side.pose(ids[1])!!.heading, 1e-9)
+        assertTrue(side.poses.all { it.stance == Stance.FULL })
+        // Heights survive a jump file, a link, and are blended between points.
+        assertEquals(2.0, JumpFile.decode(JumpFile.encode(lifted)).points[0].pose(ids[0])!!.z, 1e-9)
+        assertEquals(2.0, JumpLink.decode(JumpLink.encode(lifted)).points[0].pose(ids[0])!!.z, 1e-9)
+        assertEquals(1.0, Ops.interpolate(jump.points[0], lifted.points[0], 0.5).pose(ids[0])!!.z, 1e-9)
+    }
 }
