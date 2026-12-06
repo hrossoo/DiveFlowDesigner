@@ -328,6 +328,7 @@ private fun HomeScreen(store: Store, online: Online, onSignIn: () -> Unit, onOnl
                     }
                 }
                 item { AccountCard(online, onSignIn, onOnline) }
+                item { PublishedCard(online, { s -> online.jump(s.id) { d -> runCatching { onOpen(online.keep(store, d)) } } }, onOnline) }
                 if (entries.isNotEmpty()) item { Text("Your jumps on this device", style = MaterialTheme.typography.titleLarge) }
                 items(entries, key = { it.id }) { e ->
                     Card(Modifier.fillMaxWidth().clickable { onOpen(e.id) }) {

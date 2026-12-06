@@ -80,7 +80,8 @@ class Online(private val net: Net, private val storage: Storage) {
 
     /** Your own jumps and the ones shared with you. */
     fun myJumps(done: (List<JumpSummary>) -> Unit) = send("GET", "/jumps", null, jumps, done = done)
-    fun publicJumps(done: (List<JumpSummary>) -> Unit) = send("GET", "/public/jumps?limit=50", null, jumps, done = done)
+    /** Dive flows published for everyone, newest first. [quiet] says nothing if the service cannot be reached. */
+    fun publicJumps(quiet: Boolean = false, done: (List<JumpSummary>) -> Unit) = send("GET", "/public/jumps?limit=50", null, jumps, quiet, done)
     fun jump(id: String, done: (JumpDetail) -> Unit) = send("GET", "/jumps/$id", null, JumpDetail.serializer(), done = done)
     fun deleteJump(id: String, done: () -> Unit) = send("DELETE", "/jumps/$id", null, Ok.serializer()) { done() }
 

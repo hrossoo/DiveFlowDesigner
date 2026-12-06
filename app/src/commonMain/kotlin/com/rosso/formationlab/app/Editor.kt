@@ -99,6 +99,7 @@ fun EditorScreen(
     var playing by remember { mutableStateOf(false) }
     var anim by remember { mutableStateOf<Float?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
+    var publishPublic by remember { mutableStateOf(false) }
 
     fun fit() {
         if (size.width > 0) vp = fitView(jump, if (state.side) jump.points.map { Ops.sideView(jump, it) } else jump.points, size.width.toFloat(), size.height.toFloat())
@@ -166,7 +167,8 @@ fun EditorScreen(
                         item("This point is seen from...") { dialog = Dlg.VIEW }
                         item("Save as a dive pool") { store.savePool(Pools.fromJump(jump)); note = "Saved \"${jump.name}\" as a pool for the dive builder" }
                         HorizontalDivider()
-                        item(if (online.onlineId(state.id) != null) "Update the online copy..." else "Save online or publish...") { dialog = Dlg.PUBLISH }
+                        item(if (online.onlineId(state.id) != null) "Update the online copy..." else "Save to my account...") { publishPublic = false; dialog = Dlg.PUBLISH }
+                        item("Publish for everyone...") { publishPublic = true; dialog = Dlg.PUBLISH }
                         item("Share as a link") { Export.link(sharing, jump).let { if (it.isNotEmpty()) note = it } }
                         item("Share jump file") { Export.jumpFile(sharing, jump) }
                         item("Share dive as animated GIF") { Export.gif(sharing, jump, measurer) }
@@ -429,7 +431,7 @@ fun EditorScreen(
         Dlg.POINT_NAME -> TextDialog("Name of point ${state.pointIndex + 1}", state.point.name, { dialog = null }) {
             state.apply(Ops.renamePoint(jump, state.pointIndex, it))
         }
-        Dlg.PUBLISH -> PublishDialog(online, state, onSignIn) { dialog = null }
+        Dlg.PUBLISH -> PublishDialog(online, state, publishPublic, onSignIn) { dialog = null }
         null -> Unit
     }
 }

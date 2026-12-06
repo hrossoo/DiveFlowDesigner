@@ -37,7 +37,7 @@ import com.rosso.formationlab.engine.JumpSummary
 import com.rosso.formationlab.engine.SaveCollection
 import com.rosso.formationlab.engine.SaveJump
 
-private enum class Tab(val title: String) { MINE("Yours"), PUBLIC("Published"), COLLECTIONS("Collections") }
+private enum class Tab(val title: String) { MINE("Yours"), PUBLIC("Published dive flows"), COLLECTIONS("Collections") }
 
 /** The front-page card about the optional account. */
 @Composable
@@ -46,14 +46,38 @@ fun AccountCard(online: Online, onSignIn: () -> Unit, onBrowse: () -> Unit) = Ca
         val me = online.me
         Text("Online", style = MaterialTheme.typography.titleLarge)
         Text(
-            if (me == null) "Optional: sign in with Google to keep jumps in your account, publish them, or share them with your team. Without it, everything stays on this device."
+            if (me == null) "Optional: sign in with Google to keep jumps in your account, publish them for everyone, or share them with your team. Without it, everything stays on this device."
             else "Signed in as ${me.name}.",
             style = MaterialTheme.typography.bodyMedium,
         )
         @OptIn(ExperimentalLayoutApi::class)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (me == null) Button(onClick = onSignIn) { Text("Sign in with Google") }
-            TextButton(onClick = onBrowse) { Text(if (me == null) "Browse published jumps" else "Your online jumps and published jumps") }
+            TextButton(onClick = onBrowse) { Text(if (me == null) "Browse published dive flows" else "Your online jumps and published dive flows") }
+        }
+    }
+}
+
+/** The front-page list of the newest dive flows people have published. Says nothing if the service is out of reach. */
+@Composable
+fun PublishedCard(online: Online, onOpen: (JumpSummary) -> Unit, onBrowse: () -> Unit) {
+    var list by remember { mutableStateOf<List<JumpSummary>>(emptyList()) }
+    LaunchedEffect(Unit) { online.publicJumps(quiet = true) { list = it } }
+    if (list.isEmpty()) return
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Published dive flows", style = MaterialTheme.typography.titleLarge)
+            Text("Dive flows other people have published for everyone. Opening one gives you your own copy to change.", style = MaterialTheme.typography.bodyMedium)
+            list.take(5).forEach { s ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(s.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${s.jumpers} jumpers, ${s.points} point(s), " + if (s.mine) "yours" else "by ${s.owner}", style = MaterialTheme.typography.bodySmall)
+                    }
+                    TextButton(onClick = { onOpen(s) }) { Text(if (s.mine) "Open" else "Open a copy") }
+                }
+            }
+            TextButton(onClick = onBrowse) { Text(if (list.size > 5) "See all ${list.size} published dive flows" else "Browse published dive flows") }
         }
     }
 }
@@ -91,7 +115,7 @@ fun OnlineScreen(online: Online, store: Store, startCollection: String?, onSignI
 
     fun reload() {
         if (online.me != null) { online.myJumps { mine = it }; online.myCollections { myCollections = it } } else { mine = null; myCollections = emptyList() }
-        online.publicJumps { published = it }
+        online.publicJumps(done = { published = it })
         online.publicCollections { publicCollections = it }
     }
     LaunchedEffect(me?.id) { reload(); if (me == null && tab == Tab.MINE) tab = Tab.PUBLIC }
@@ -175,7 +199,7 @@ fun OnlineScreen(online: Online, store: Store, startCollection: String?, onSignI
                 }
                 Tab.PUBLIC -> {
                     val list = published.orEmpty()
-                    if (published != null && list.isEmpty()) item { Text("Nobody has published a jump yet.") }
+                    if (published != null && list.isEmpty()) item { Text("Nobody has published a dive flow yet. Open one of your jumps and choose \"Publish for everyone\" in its menu.") }
                     items(list, key = { it.id }) { s -> Column(Modifier.widthIn(max = 760.dp)) { JumpRow(s) } }
                 }
                 Tab.COLLECTIONS -> {
@@ -238,11 +262,11 @@ fun OnlineScreen(online: Online, store: Store, startCollection: String?, onSignI
 
 /** Saves the jump being edited to the person's account and sets who can see it. */
 @Composable
-fun PublishDialog(online: Online, state: EditorState, onSignIn: () -> Unit, onClose: () -> Unit) {
+fun PublishDialog(online: Online, state: EditorState, startPublic: Boolean, onSignIn: () -> Unit, onClose: () -> Unit) {
     val sharing = rememberSharing()
     val me = online.me
     var onlineId by remember { mutableStateOf(online.onlineId(state.id)) }
-    var visibility by remember { mutableStateOf("private") }
+    var visibility by remember { mutableStateOf(if (startPublic) "public" else "private") }
     var emails by remember { mutableStateOf("") }
     var names by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf<String?>(null) }
@@ -252,7 +276,7 @@ fun PublishDialog(online: Online, state: EditorState, onSignIn: () -> Unit, onCl
     LaunchedEffect(me?.id) {
         val id = onlineId ?: return@LaunchedEffect
         if (me == null) return@LaunchedEffect
-        online.jump(id) { d -> if (d.summary.mine) { visibility = d.summary.visibility; emails = d.sharedWith.joinToString(", ") } }
+        online.jump(id) { d -> if (d.summary.mine) { if (!startPublic) visibility = d.summary.visibility; emails = d.sharedWith.joinToString(", ") } }
     }
 
     fun save(asNew: Boolean) {
@@ -265,7 +289,7 @@ fun PublishDialog(online: Online, state: EditorState, onSignIn: () -> Unit, onCl
     val done = saved
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(if (done != null) "Saved online" else if (onlineId != null) "Update the online copy" else "Save online or publish") },
+        title = { Text(if (done != null) (if (visibility == "public") "Published" else "Saved online") else if (visibility == "public") "Publish for everyone" else if (onlineId != null) "Update the online copy" else "Save to my account") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 when {
@@ -295,6 +319,10 @@ fun PublishDialog(online: Online, state: EditorState, onSignIn: () -> Unit, onCl
                             else "Names are left out: the online copy shows slots and colours only.",
                             style = MaterialTheme.typography.bodySmall,
                         )
+                        if (visibility == "public") Text(
+                            "Public means anyone can find it under \"Published dive flows\", open it and keep their own copy, with your display name shown. It stays on the server until you delete it.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
                         if (online.busy) Text("Saving your jump online...", style = MaterialTheme.typography.bodySmall)
                     }
                 }
@@ -306,7 +334,7 @@ fun PublishDialog(online: Online, state: EditorState, onSignIn: () -> Unit, onCl
                 done != null -> TextButton(onClick = { copied = sharing.link(Online.jumpLink(done)).isNotEmpty() }) { Text("Share link") }
                 else -> Row {
                     if (onlineId != null) TextButton(onClick = { save(asNew = true) }, enabled = !online.busy) { Text("Save as new") }
-                    TextButton(onClick = { save(asNew = false) }, enabled = !online.busy) { Text(if (onlineId != null) "Update" else "Save online") }
+                    TextButton(onClick = { save(asNew = false) }, enabled = !online.busy) { Text(if (visibility == "public") "Publish" else if (onlineId != null) "Update" else "Save online") }
                 }
             }
         },
