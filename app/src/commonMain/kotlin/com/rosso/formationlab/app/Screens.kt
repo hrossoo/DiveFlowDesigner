@@ -185,6 +185,8 @@ fun BuilderScreen(store: Store, onBack: () -> Unit, onDone: () -> Unit) {
     var customName by remember { mutableStateOf(custom.firstOrNull()?.name) }
     var tieBreak by remember { mutableStateOf(true) }
     var draw by remember { mutableStateOf(listOf<List<PoolItem>>()) }
+    var showPool by remember { mutableStateOf(false) }
+    val measurer = rememberTextMeasurer()
 
     val associations = Pools.CLASSES.map { it.association }.distinct() + if (custom.isEmpty()) emptyList() else listOf(MY_POOLS)
     val disciplines = Pools.CLASSES.filter { it.association == association }.map { it.discipline }.distinct()
@@ -239,8 +241,8 @@ fun BuilderScreen(store: Store, onBack: () -> Unit, onDone: () -> Unit) {
                     style = MaterialTheme.typography.bodySmall,
                 )
                 if (association != MY_POOLS) Text(
-                    "Names and class rules follow the USPA competition manual (November 2026). There are no formation pictures yet: " +
-                        "each drawn point starts as a round for you to arrange. Check the draw against your event's current rules.",
+                    "Names and class rules follow the USPA competition manual (November 2026). Formations that have no picture yet " +
+                        "start as a round for you to arrange. Check the draw against your event's current rules.",
                     style = MaterialTheme.typography.bodySmall,
                 )
                 Text("Rounds: ${rounds.roundToInt()}")
@@ -257,6 +259,32 @@ fun BuilderScreen(store: Store, onBack: () -> Unit, onDone: () -> Unit) {
                         }
                         onDone()
                     }) { Text("Create ${draw.size} jump(s)") }
+                }
+            }
+            item {
+                val drawn = pool.items.count { it.pictures.isNotEmpty() }
+                TextButton(onClick = { showPool = !showPool }) {
+                    Text(if (showPool) "Hide the formations in this pool" else "Show the formations in this pool ($drawn of ${pool.items.size} have pictures)")
+                }
+                if (showPool) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Formations with pictures first, then the ones that only have a name so far.
+                    pool.items.sortedBy { it.pictures.isEmpty() }.forEach { item ->
+                        Card {
+                            Column(Modifier.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                if (item.pictures.isNotEmpty()) {
+                                    val jump = remember(pool.name, item.code) { Pools.build(pool, listOf(item), item.name) }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        jump.points.forEach { pt ->
+                                            Canvas(Modifier.size(132.dp).background(Color.White)) {
+                                                drawFormation(jump, pt, fitView(jump, listOf(pt), size.width, size.height), measurer)
+                                            }
+                                        }
+                                    }
+                                }
+                                Text("${item.code}  ${item.name}" + if (item.isBlock && item.second != item.name) " / ${item.second}" else "", style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    }
                 }
             }
             items(draw.size) { i ->

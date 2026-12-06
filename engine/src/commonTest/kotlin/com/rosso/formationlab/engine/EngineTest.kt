@@ -358,4 +358,40 @@ class EngineTest {
         assertTrue(Ops.addBlock(Jump(), Block.STAR, 4, Vec.ZERO, Flying.HEAD_DOWN).first.slots.all { it.stance == Stance.HEAD_DOWN })
         assertEquals(Flying.MIXED, JumpLink.decode(JumpLink.encode(more)).flying)
     }
+
+    @Test
+    fun theShapeSolverClosesEveryGripItIsGiven() {
+        // A star, given only roughly: the solver should close all four hand grips.
+        val star = Shapes.solve("300,115,180 207,208,90 392,208,-90 300,300,0", "1h2 1h3 2h4 3h4")
+        assertTrue(star.problems.isEmpty(), star.problems.toString())
+        val (j, ids) = Ops.addPoses(Jump(), star.poses)
+        val pt = j.points[0]
+        assertTrue(Grips.report(j, pt).all { it.state == HandState.GRIPPED })
+        assertEquals(4, ids.size)
+        // A grip that cannot be read, or that asks for a jumper who is not there, is reported.
+        assertTrue(Shapes.solve("0,0,0 100,0,0", "1x2").problems.isNotEmpty())
+        assertTrue(Shapes.solve("0,0,0 100,0,0", "1h5").problems.isNotEmpty())
+        // Two people a long way apart cannot hold hands however the solver slides them... it pulls them together instead.
+        assertTrue(Shapes.solve("0,0,90 600,0,-90", "1h2").problems.isEmpty())
+    }
+
+    @Test
+    fun everyDrawnPoolPictureHasItsGripsClosedAndNobodyOnTopOfAnyoneElse() {
+        assertEquals(emptyList(), PoolPictures.problems())
+        val open = Pools.find(Pools.USPA, "4-way FS", "Open")!!.pool
+        val drawn = open.items.filter { it.pictures.isNotEmpty() }
+        assertEquals(16, drawn.count { !it.isBlock }) // all sixteen randoms
+        for (item in drawn) for (pic in item.pictures) {
+            assertEquals(4, pic.size, item.name)
+            for (a in pic) for (b in pic) if (a.slotId < b.slotId) {
+                assertTrue((Body.pos(a) - Body.pos(b)).len() > 0.5, "${item.code} ${item.name}: jumpers ${a.slotId} and ${b.slotId} overlap")
+            }
+        }
+        // A drawn round uses the pictures and still has one point per formation.
+        val round = listOf(drawn.first { it.code == "M" }, drawn.first { it.code == "A" })
+        val jump = Pools.build(open, round, "x")
+        assertEquals(listOf("M Star", "A Unipod"), jump.points.map { it.name })
+        assertTrue(Grips.report(jump, jump.points[0]).all { it.state == HandState.GRIPPED })
+        assertEquals(setOf(1, 2, 3, 4), jump.points[1].poses.map { it.slotId }.toSet())
+    }
 }

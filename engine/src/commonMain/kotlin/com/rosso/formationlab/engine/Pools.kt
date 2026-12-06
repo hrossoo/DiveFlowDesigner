@@ -65,6 +65,11 @@ object Pools {
         "Unipod", "Stairstep Diamond", "Murphy Flake", "Yuan", "Meeker", "Open Accordion", "Cataccord", "Bow",
         "Donut", "Hook", "Adder", "Star", "Crank", "Satellite", "Sidebody", "Phalanx",
     )
+    /** The 4-way FS pool with whatever pictures have been drawn so far. */
+    private val fs4All = (fs4Blocks + fs4Randoms).map { it.copy(pictures = PoolPictures.fs4(it.code)) }
+    private val fs4BlocksDrawn = fs4All.filter { it.isBlock }
+    private val fs4RandomsDrawn = fs4All.filter { !it.isBlock }
+
     private val fs8Blocks = blocks(
         "Donut Flake", "Swiss Bear", "Double Chinese Tees/Double Donuts", "Snowflake/In-Out", "Opposed Crank", "Star", "Nacho",
         "Frisbee", "Taj/Mahal", "Donut", "Norwegian Box/Norwegian Donut", "Stereo Bipoles", "Double Satellite", "Zippered Opals",
@@ -113,10 +118,10 @@ object Pools {
 
     /** Every class the generator knows, in the order shown to the person. */
     val CLASSES: List<DrawClass> = listOf(
-        cls(USPA, FS4, "Open", 4, Flying.BELLY, fs4Blocks + fs4Randoms, 5, 10),
-        cls(USPA, FS4, "Advanced", 4, Flying.BELLY, fs4Blocks + fs4Randoms, 5, 10),
-        cls(USPA, FS4, "Intermediate", 4, Flying.BELLY, fs4Blocks.only("1,2,4,6,7,8,9,11,13,14,15,18,19,20,21,22") + fs4Randoms, 4, 10),
-        cls(USPA, FS4, "Beginner", 4, Flying.BELLY, fs4Blocks.only("1,2,4,6,7,9,13,21") + fs4Randoms, 3, 10),
+        cls(USPA, FS4, "Open", 4, Flying.BELLY, fs4BlocksDrawn + fs4RandomsDrawn, 5, 10),
+        cls(USPA, FS4, "Advanced", 4, Flying.BELLY, fs4BlocksDrawn + fs4RandomsDrawn, 5, 10),
+        cls(USPA, FS4, "Intermediate", 4, Flying.BELLY, fs4BlocksDrawn.only("1,2,4,6,7,8,9,11,13,14,15,18,19,20,21,22") + fs4RandomsDrawn, 4, 10),
+        cls(USPA, FS4, "Beginner", 4, Flying.BELLY, fs4BlocksDrawn.only("1,2,4,6,7,9,13,21") + fs4RandomsDrawn, 3, 10),
         cls(USPA, FS8, "Open", 8, Flying.BELLY, fs8Blocks + fs8Randoms, 5, 10),
         cls(USPA, FS8, "Advanced", 8, Flying.BELLY, fs8Blocks + fs8Randoms, 5, 10),
         cls(USPA, FS8, "Intermediate", 8, Flying.BELLY, fs8Blocks.only("1,3,4,5,6,7,8,10,13,14,16,17,18,19,21") + fs8Randoms, 4, 10),
@@ -129,7 +134,7 @@ object Pools {
         cls(USPA, MFS, "Advanced", 2, Flying.MIXED, mfsBlocks.except("4,12,13,16") + mfsRandoms.except("A,F,P"), 4, 10),
         cls(USPA, MFS, "Intermediate", 2, Flying.MIXED, mfsBlocks.only("5,6,7,8,10,17,20,22") + mfsRandoms.only("D,G,H,J,K,L,M,Q"), 3, 6),
         // The international Open classes use the same pools as USPA Open.
-        cls(FAI, FS4, "Open", 4, Flying.BELLY, fs4Blocks + fs4Randoms, 5, 10, "Same pool as USPA Open."),
+        cls(FAI, FS4, "Open", 4, Flying.BELLY, fs4BlocksDrawn + fs4RandomsDrawn, 5, 10, "Same pool as USPA Open."),
         cls(FAI, FS8, "Open", 8, Flying.BELLY, fs8Blocks + fs8Randoms, 5, 10, "Same pool as USPA Open."),
         cls(FAI, VFS, "Open", 4, Flying.MIXED, vfsBlocks + vfsRandoms, 5, 10, "Same pool as USPA Open."),
     )
@@ -175,7 +180,8 @@ object Pools {
                 if (pic != null && pic.size == ids.size) Point(n, pic.mapIndexed { k, p -> p.copy(slotId = ids[k]) }) else start.copy(name = n)
             }
         }
-        return base.copy(points = points)
+        // Pictures do not say who flies where, so let everyone take the nearest place from point to point.
+        return Puzzler.solve(base.copy(points = points))
     }
 
     /** Makes a custom pool from a jump: every point becomes a random named after the point. */
