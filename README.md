@@ -3,7 +3,7 @@
 A free, open-source planner for formation skydives. Build the formation, sequence the points of the
 dive, load the plane and brief the team, on Android or in a browser.
 
-**Try it now: [skydive.rosso.ws](https://skydive.rosso.ws)** (nothing to install, no account).
+**Try it now: [skydive.rosso.ws](https://skydive.rosso.ws)** (nothing to install, no account needed).
 
 **Android app: [download the latest APK](https://github.com/hrossoo/DiveFlowDesigner/releases/latest)**
 from the Releases page. Open the file on your phone or tablet and allow your browser or file app to
@@ -16,7 +16,9 @@ are manual: download the newer APK and install it over the old one; your jumps a
 
 | | |
 |---|---|
-| **Build formations** | Drag jumpers into place, or drop in a ready-made star, donut, diamond, zipper or line. Start from a 4-way, 6-way or 10-way base. |
+| **Build formations** | Drag jumpers into place, or drop in a ready-made star, donut, diamond, zipper or line. Start from a 4-way, 6-way or 10-way base as FS (belly), head-up, head-down or mixed sequentials. |
+| **Big-ways** | Generate a head-up or head-down big-way the way record plans are drawn: a round base, pods (first, second and third stinger and a closer), spines built in opposite pairs, and ribs on each spine. An 8-way base with pods and 8 spines of 4 ribs is a 200-way. |
+| **Side view** | Head-up, head-down and mixed dives can be seen from the side, and each flyer dragged up or down to stack a formation at different levels. |
 | **Body positions** | Belly, head-up (sit or stand), head-down, or mixed head-up and head-down. |
 | **Horizontal flying** | Wingsuit flocks, canopy formations (CRW, drawn from the front) and XRW (canopies with wingsuits). Slot formations: vee, echelon, line abreast, stack, wedge and diamond. |
 | **Grips** | Hands turn green when a grip is closed and amber when the gap can be closed. "Take grips" closes every gap a real arm could reach. |
@@ -28,6 +30,7 @@ are manual: download the newer APK and install it over the old one; your jumps a
 | **Loads** | Give jumps a load or time; anyone booked on two jumps of the same load is flagged. |
 | **Dive builder** | Draw competition rounds by association, discipline and class: USPA 4-way, 8-way, 10-way and 16-way FS, 4-way VFS and 2-way MFS with their classes, plus the international Open classes. Or turn any of your own jumps into a pool. |
 | **Brief and share** | Full-screen presentation mode (works with a Bluetooth clicker), picture export, an animated GIF of the dive, a PDF dive manual, and a narrow manifest picture sized for 58 mm receipt printers. |
+| **Online (optional)** | Sign in with Google to keep jumps in your account, publish them (private, anyone with the link, or public), share a private jump with chosen people by email, group jumps into collections, and browse what others have published. |
 | **Send a jump** | Share a link that carries the whole jump (anyone who opens it gets their own copy on the website), or send the jump file. |
 | **Skydive Designer files** | Open `.jump` files saved by the Skydive Designer app, and (experimentally) save a jump in that format. |
 
@@ -40,8 +43,9 @@ are manual: download the newer APK and install it over the old one; your jumps a
 ## Your data
 
 Jumps are stored on your own device: in the app's private storage on Android, and in the browser's
-local storage on the web. There are no accounts, no ads and no tracking, and nothing is sent to a
-server. Clearing a browser's site data deletes the jumps kept there, so share the jump file
+local storage on the web. There are no ads and no tracking, and nothing is sent to a server unless
+you sign in and choose to save a jump online (see the [privacy notice](https://skydive.rosso.ws/privacy.html)).
+Accounts are optional. Clearing a browser's site data deletes the jumps kept there, so share the jump file
 (`.fplan`, plain JSON) if you want a copy.
 
 The full [privacy notice](https://skydive.rosso.ws/privacy.html) and [terms of use](https://skydive.rosso.ws/terms.html)
@@ -89,12 +93,12 @@ your own changes on a device.
   - `src/androidMain`: the Android pieces (files, share sheet).
   - `src/wasmJsMain`: the browser pieces (local storage, downloads).
 
-## The online service (in progress)
+## The online service
 
 `server/` is a small web service for accounts and online jumps: sign in with Google, keep jumps in
 your account, publish them as private, unlisted or public, share a private jump with chosen people
 by email, and group jumps into collections. It stores everything in one SQLite file. It has a test
-suite but is **not deployed yet**, and the app does not talk to it yet.
+suite, runs at `skydive.rosso.ws/api`, and the website and the Android app both talk to it.
 
 ```sh
 ./gradlew :server:test
@@ -105,8 +109,9 @@ Names of the people on a jump are removed when it is stored online unless the ow
 
 ## Not built yet
 
-- Connecting the app to the online service (sign-in, publish, browse), and comments for the people a jump is shared with.
-- Pictures for the official dive pools.
+- Comments for the people a jump is shared with.
+- Pictures for the official dive pools are first drafts (4-way and 8-way FS, VFS and MFS) and still being checked against the rule books; 10-way and 16-way are not drawn.
+- The side view is for laying out levels: grips are not checked there, and exports show the view from above.
 - Printing straight to a Bluetooth thermal printer. For now, export the receipt-width manifest
   picture and print it from the printer's own app.
 
