@@ -18,7 +18,7 @@ fun main(args: Array<String>) {
     for (line in file.readLines()) {
         if (line.isBlank() || line.trimStart().startsWith("#")) continue
         val parts = line.split('|').map { it.trim() }
-        if (parts.size != 4) { println("?? cannot read line: $line"); bad++; continue }
+        if (parts.size !in 4..5) { println("?? cannot read line: $line"); bad++; continue }
         val (code, units, rough, grips) = parts
         val r = runCatching { Shapes.solve(rough, grips, units.toDouble()) }.getOrElse { println("$code FAILED: ${it.message}"); bad++; continue }
         val problems = r.problems.toMutableList()

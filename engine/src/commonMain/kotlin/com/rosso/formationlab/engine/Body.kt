@@ -55,7 +55,7 @@ object Body {
     const val HIT_RADIUS = 0.6
 
     /** Belly or back: lying flat, seen full length from above. */
-    fun flat(s: Stance) = s == Stance.BELLY || s == Stance.BACK
+    fun flat(s: Stance) = s == Stance.BELLY || s == Stance.BACK || s == Stance.FULL
 
     fun hasArms(s: Stance) = flat(s) || s.vertical
 
@@ -93,7 +93,7 @@ object Body {
 
     /** Knee then ankle for each leg, left first. Empty for stances with no legs to grip. */
     fun legs(p: Pose, s: Stance): List<Vec> = when (s) {
-        Stance.BELLY, Stance.BACK -> listOf(at(p, -0.45, -0.25), at(p, -0.9, -0.3), at(p, -0.45, 0.25), at(p, -0.9, 0.3))
+        Stance.BELLY, Stance.BACK, Stance.FULL -> listOf(at(p, -0.45, -0.25), at(p, -0.9, -0.3), at(p, -0.45, 0.25), at(p, -0.9, 0.3))
         Stance.SIT -> listOf(at(p, 0.4, -0.18), at(p, 0.4, 0.18))
         else -> emptyList()
     }

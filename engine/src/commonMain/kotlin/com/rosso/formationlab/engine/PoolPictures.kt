@@ -5,11 +5,12 @@ package com.rosso.formationlab.engine
  * read from the diagrams in the USPA Skydiver's Competition Manual (chapter 9, November 2026) and
  * are drawn here in this project's own style. They do not say which person flies which slot.
  *
- * One line per picture: "CODE | units per metre | rough | grips". A random's code is the pool and
+ * One line per picture: "CODE | units per metre | rough | grips", with an optional fifth field
+ * "side" or "below" for pictures that are not seen from above. A random's code is the pool and
  * its letter (FS4-M). A block has two pictures, its start and its end (FS4-3a, FS4-3b).
  */
 internal object PoolPictures {
-    private class Spec(val rough: String, val grips: String, val units: Double)
+    private class Spec(val rough: String, val grips: String, val units: Double, val view: View)
 
     private val FS4 = """
         # Unipod
@@ -178,8 +179,10 @@ internal object PoolPictures {
     private fun parse(text: String): Map<String, Spec> = text.lines().map { it.trim() }
         .filter { it.isNotEmpty() && !it.startsWith("#") }
         .associate { line ->
-            val (code, units, rough, grips) = line.split('|').map { it.trim() }
-            code to Spec(rough, grips, units.toDouble())
+            // An optional fifth field says where the picture is seen from: "side" or "below".
+            val parts = line.split('|').map { it.trim() }
+            val view = when (parts.getOrNull(4)) { "side" -> View.SIDE; "below" -> View.BELOW; else -> View.TOP }
+            parts[0] to Spec(parts[2], parts[3], parts[1].toDouble(), view)
         }
 
     private val all: Map<String, Spec> by lazy { parse(FS4) + parse(FS8) + parse(VFS) }
@@ -192,6 +195,12 @@ internal object PoolPictures {
         val codes = if (item.isBlock) listOf("$pool-${item.code}a", "$pool-${item.code}b") else listOf("$pool-${item.code}")
         val specs = codes.map { all[it] ?: return emptyList() }
         return specs.map { Shapes.solve(it.rough, it.grips, it.units).poses }
+    }
+
+    /** Where the pictures of an item are seen from, in the same order as [of]. */
+    fun views(pool: String, item: PoolItem): List<View> {
+        val codes = if (item.isBlock) listOf("$pool-${item.code}a", "$pool-${item.code}b") else listOf("$pool-${item.code}")
+        return codes.map { (all[it] ?: return emptyList()).view }
     }
 
     /** Anything wrong with the descriptions, for the tests. */

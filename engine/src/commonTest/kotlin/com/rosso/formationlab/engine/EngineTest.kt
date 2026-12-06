@@ -541,4 +541,22 @@ class EngineTest {
         // Without a letter the picture leaves the body position alone.
         assertTrue(Shapes.solve("0,0,0 100,0,0", "1h2").poses.all { it.stance == null })
     }
+
+    @Test
+    fun pointsCanBeSeenFromTheSideOrFromBelow() {
+        var j = Ops.addPoint(Ops.addBlock(Jump(flying = Flying.MIXED), Block.STAR, 2, Vec.ZERO, Flying.MIXED).first, 0)
+        assertEquals(View.TOP, j.points[0].view)
+        j = Ops.setView(j, 1, View.SIDE)
+        j = Ops.setStance(j, 1, setOf(1, 2), Stance.FULL)
+        assertEquals(View.SIDE, j.points[1].view); assertEquals(View.TOP, j.points[0].view)
+        assertTrue(Body.flat(Stance.FULL) && Body.hasArms(Stance.FULL))
+        assertEquals(j, JumpFile.decode(JumpFile.encode(j)))
+        val back = JumpLink.decode(JumpLink.encode(j))
+        assertEquals(View.SIDE, back.points[1].view); assertEquals(Stance.FULL, back.points[1].pose(1)!!.stance)
+        // Two full-length figures, one upright and one inverted beside it, hand to hand.
+        val r = Shapes.solve("0,0,0,p 70,10,180,p", "1h2", 60.0)
+        assertTrue(r.problems.isEmpty(), r.problems.toString()); assertTrue(r.poses.all { it.stance == Stance.FULL })
+        // An older file with no view is seen from above.
+        assertEquals(View.TOP, JumpFile.decode("""{"name":"x","points":[{"poses":[]}]}""").points[0].view)
+    }
 }

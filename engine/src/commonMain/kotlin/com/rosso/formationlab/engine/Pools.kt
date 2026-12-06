@@ -13,6 +13,8 @@ data class PoolItem(
     val name: String,
     val second: String? = null,
     val pictures: List<List<Pose>> = emptyList(),
+    /** Where each picture is seen from, when it is not from above. Same order as [pictures]. */
+    val views: List<View> = emptyList(),
 ) {
     val isBlock get() = second != null
     val points get() = if (isBlock) 2 else 1
@@ -185,7 +187,7 @@ object Pools {
             else listOf("${item.code} ${item.name}", "${item.code} ${item.second}")
             names.mapIndexed { i, n ->
                 val pic = item.pictures.getOrNull(i)
-                if (pic != null && pic.size == ids.size) Point(n, pic.mapIndexed { k, p -> p.copy(slotId = ids[k]) }) else start.copy(name = n)
+                if (pic != null && pic.size == ids.size) Point(n, pic.mapIndexed { k, p -> p.copy(slotId = ids[k]) }, item.views.getOrElse(i) { View.TOP }) else start.copy(name = n)
             }
         }
         // Pictures do not say who flies where, so let everyone take the nearest place from point to point.

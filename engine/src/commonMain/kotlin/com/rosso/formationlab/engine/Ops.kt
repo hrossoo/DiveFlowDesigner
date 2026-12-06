@@ -188,6 +188,8 @@ object Ops {
 
     fun renamePoint(jump: Jump, index: Int, name: String): Jump = editPoint(jump, index) { it.copy(name = name) }
 
+    fun setView(jump: Jump, index: Int, view: View): Jump = editPoint(jump, index) { it.copy(view = view) }
+
     /**
      * Repeats the selected section around [center] so the formation has [sections] matching parts.
      * With [mirror], every other part is a mirror image. Copies follow the source through every point.

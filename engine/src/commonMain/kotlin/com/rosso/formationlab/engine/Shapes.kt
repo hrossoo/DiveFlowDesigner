@@ -8,7 +8,8 @@ package com.rosso.formationlab.engine
  *  - rough: one "x,y,heading" per jumper, read off a reference diagram in any consistent unit
  *    (x to the right, y down, heading in degrees clockwise from "up"). It only needs to be close.
  *    A fourth field sets the body position for that jumper in this picture: b belly, k back,
- *    u head-up (sit), s stand, d head-down. Example: "120,80,90,d".
+ *    u head-up (sit), s stand, d head-down, p full length seen from the side (heading 0 is head
+ *    up, 180 head down). Example: "120,80,90,d".
  *  - grips: who holds whom, e.g. "1h2 3l1 4a3 2f4": jumper 1 hand-to-hand with 2, jumper 3 takes a
  *    leg of 1, jumper 4 takes an arm of 3, jumper 2 takes a foot of 4. Repeat a grip ("1h2 1h2")
  *    when both hands are used.
@@ -21,7 +22,7 @@ object Shapes {
 
     private class Grip(val i: Int, val left: Boolean, val kind: Char, val j: Int, val jLeft: Boolean, val leg: Int)
 
-    private val letters = mapOf('b' to Stance.BELLY, 'k' to Stance.BACK, 'u' to Stance.SIT, 's' to Stance.STAND, 'd' to Stance.HEAD_DOWN)
+    private val letters = mapOf('b' to Stance.BELLY, 'k' to Stance.BACK, 'u' to Stance.SIT, 's' to Stance.STAND, 'd' to Stance.HEAD_DOWN, 'p' to Stance.FULL)
 
     fun solve(rough: String, grips: String, unitsPerMetre: Double = 60.0, default: Stance = Stance.BELLY): Result {
         val tokens = rough.trim().split(Regex("\\s+")).map { it.split(',') }

@@ -15,7 +15,9 @@ enum class Stance(val title: String) {
     /** A canopy seen from above, for flying next to wingsuits (XRW). */
     CANOPY_TOP("Canopy from above"),
     /** Flying on the back, belly to the sky. */
-    BACK("Back");
+    BACK("Back"),
+    /** A whole body seen from the side: used in side-view points, where the heading is the tilt of the body (0 = head up, 180 = head down). */
+    FULL("Full length (side view)");
 
     /** Flying upright or inverted: seen from above as a compact round shape rather than a full body. */
     val vertical get() = this == SIT || this == STAND || this == HEAD_DOWN
@@ -75,8 +77,12 @@ data class Pose(
     val stance: Stance? = null,
 )
 
+/** Where a point is looked at from. Most are seen from above; MFS also draws some from the side or from below. */
 @Serializable
-data class Point(val name: String = "", val poses: List<Pose> = emptyList()) {
+enum class View(val title: String) { TOP("From above"), SIDE("From the side"), BELOW("From below") }
+
+@Serializable
+data class Point(val name: String = "", val poses: List<Pose> = emptyList(), val view: View = View.TOP) {
     fun pose(slotId: Int): Pose? = poses.firstOrNull { it.slotId == slotId }
 }
 

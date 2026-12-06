@@ -74,10 +74,11 @@ import com.rosso.formationlab.engine.Puzzler
 import com.rosso.formationlab.engine.Space
 import com.rosso.formationlab.engine.Stance
 import com.rosso.formationlab.engine.Vec
+import com.rosso.formationlab.engine.View
 import com.rosso.formationlab.engine.fixed
 import kotlin.math.roundToInt
 
-private enum class Dlg { BLOCK, SYMMETRY, COLOR, STANCE, TUNNEL, RENAME, POINT_NAME, PLANE }
+private enum class Dlg { BLOCK, SYMMETRY, COLOR, STANCE, TUNNEL, RENAME, POINT_NAME, PLANE, VIEW }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -160,6 +161,7 @@ fun EditorScreen(
                         HorizontalDivider()
                         item("Rename jump...") { dialog = Dlg.RENAME }
                         item("Name this point...") { dialog = Dlg.POINT_NAME }
+                        item("This point is seen from...") { dialog = Dlg.VIEW }
                         item("Save as a dive pool") { store.savePool(Pools.fromJump(jump)); note = "Saved \"${jump.name}\" as a pool for the dive builder" }
                         HorizontalDivider()
                         item("Share as a link") { Export.link(sharing, jump).let { if (it.isNotEmpty()) note = it } }
@@ -312,6 +314,7 @@ fun EditorScreen(
             val status = buildString {
                 append("${jump.slots.size} jumpers")
                 if (state.point.name.isNotBlank()) append(" · ${state.point.name}")
+                if (state.point.view != View.TOP) append(" · ${state.point.view.title.lowercase()}")
                 if (open > 0) append(" · $open grip(s) can close")
                 jump.tunnelFt?.let { append(if (Space.fitsTunnel(jump, state.point, it)) " · fits ${it.roundToInt()} ft tunnel" else " · too big for ${it.roundToInt()} ft tunnel") }
                 if (lasso) append(" · draw around jumpers to select")
@@ -411,6 +414,12 @@ fun EditorScreen(
                 }
             }
             TextButton(onClick = { state.apply(Manifest.assignAircraft(jump, sel, null)); close() }) { Text("No plane") }
+        }
+        Dlg.VIEW -> PickDialog("Point ${state.pointIndex + 1} is seen", { dialog = null }) { close ->
+            View.entries.forEach { v ->
+                TextButton(onClick = { state.apply(Ops.setView(jump, state.pointIndex, v)); close() }) { Text(v.title + if (state.point.view == v) " (now)" else "") }
+            }
+            Text("From the side, set jumpers to \"Full length (side view)\" under Position: a heading of 0 is head up, 180 head down.", style = MaterialTheme.typography.bodySmall)
         }
         Dlg.RENAME -> TextDialog("Rename jump", jump.name, { dialog = null }) { state.apply(jump.copy(name = it.ifBlank { "Untitled" })) }
         Dlg.POINT_NAME -> TextDialog("Name of point ${state.pointIndex + 1}", state.point.name, { dialog = null }) {

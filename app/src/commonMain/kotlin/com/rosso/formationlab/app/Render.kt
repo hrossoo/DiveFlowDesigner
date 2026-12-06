@@ -99,7 +99,7 @@ private fun figure(p: Pose, st: Stance, suit: Color): List<Part> {
         }
     }
     when (st) {
-        Stance.BELLY, Stance.BACK -> {
+        Stance.BELLY, Stance.BACK, Stance.FULL -> {
             val legs = Body.legs(p, st)
             for (k in 0..1) {
                 val knee = legs[2 * k]; val ankle = legs[2 * k + 1]
@@ -274,6 +274,11 @@ fun DrawScope.drawFormation(
                     drawLine(tint(suit, 0.22f), vp.screen(Body.at(p, 0.34, -0.1)), vp.screen(Body.at(p, -0.24, -0.1)), 0.1f * s, StrokeCap.Round)
                     drawLine(shade(suit, 0.5f), vp.screen(Body.at(p, 0.3, 0.0)), vp.screen(Body.at(p, -0.14, 0.0)), 0.28f * s, StrokeCap.Round)
                     drawCircle(Color.White.copy(alpha = 0.3f), 0.05f * s, vp.screen(Body.at(p, 0.72, -0.05)))
+                    labelAt = vp.screen(Body.at(p, 0.08, 0.0))
+                    labelSize = 0.26f
+                }
+                Stance.FULL -> {
+                    // Side view: a plain full-length figure with the number on the chest.
                     labelAt = vp.screen(Body.at(p, 0.08, 0.0))
                     labelSize = 0.26f
                 }

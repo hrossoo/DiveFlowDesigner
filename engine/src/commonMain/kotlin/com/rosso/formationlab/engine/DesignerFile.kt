@@ -40,7 +40,7 @@ object DesignerFile {
     // Body position names. "headDown" and "sit" have been seen in real files; the rest are best guesses.
     private val stanceNames = listOf(
         Stance.HEAD_DOWN to "headDown", Stance.BELLY to "belly", Stance.SIT to "sit", Stance.STAND to "stand",
-        Stance.WINGSUIT to "wingsuit", Stance.CRW to "crw", Stance.CANOPY_TOP to "crw", Stance.BACK to "back",
+        Stance.WINGSUIT to "wingsuit", Stance.CRW to "crw", Stance.CANOPY_TOP to "crw", Stance.BACK to "back", Stance.FULL to "stand",
     )
     val CONFIRMED_STANCES = setOf(Stance.HEAD_DOWN, Stance.SIT)
 
