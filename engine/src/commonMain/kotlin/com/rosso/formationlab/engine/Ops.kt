@@ -93,7 +93,12 @@ object Ops {
 
     fun removeSlots(jump: Jump, ids: Set<Int>): Jump = jump.copy(
         slots = jump.slots.filter { it.id !in ids },
-        points = jump.points.map { pt -> pt.copy(poses = pt.poses.filter { it.slotId !in ids }) },
+        points = jump.points.map { pt ->
+            pt.copy(
+                poses = pt.poses.filter { it.slotId !in ids },
+                pieces = pt.pieces.map { it.copy(ids = it.ids.filter { id -> id !in ids }) }.filter { it.ids.size >= 2 },
+            )
+        },
     )
 
     private fun editPoint(jump: Jump, index: Int, f: (Point) -> Point): Jump =
@@ -340,20 +345,87 @@ object Ops {
         return jump.copy(slots = jump.slots + newSlots, points = points) to copies.map { it.second }
     }
 
-    /** The picture part-way between two points, for animating the transition. */
-    fun interpolate(a: Point, b: Point, t: Double): Point = a.copy(
-        poses = a.poses.map { p ->
-            val q = b.pose(p.slotId) ?: return@map p
-            fun mix(u: Double, v: Double) = u + (v - u) * t
-            p.copy(
-                x = mix(p.x, q.x), y = mix(p.y, q.y), z = mix(p.z, q.z),
-                heading = normDeg(p.heading + normDeg(q.heading - p.heading) * t),
-                leftArm = mix(p.leftArm, q.leftArm), rightArm = mix(p.rightArm, q.rightArm),
-                leftAngle = mix(p.leftAngle, q.leftAngle), rightAngle = mix(p.rightAngle, q.rightAngle),
-                stance = if (t < 0.5) p.stance else q.stance,
-            )
-        }
-    )
+    /** A turn of [d] degrees (the shorter way), changed to go the way [turn] asks: a full circle if there is nothing to turn. */
+    private fun turned(d: Double, turn: Int): Double = when {
+        turn > 0 -> if (d > 1e-6) d else d + 360
+        turn < 0 -> if (d < -1e-6) d else d - 360
+        else -> d
+    }
+
+    /** How a piece gets from one point to the next: from middle [c0] to middle [c1], turning [theta] degrees. */
+    private class Motion(val c0: Vec, val c1: Vec, val theta: Double)
+
+    private fun motion(a: Point, b: Point, piece: Piece): Motion? {
+        val pairs = piece.ids.mapNotNull { id -> a.pose(id)?.let { p -> b.pose(id)?.let { q -> p to q } } }
+        if (pairs.isEmpty()) return null
+        fun middle(ps: List<Pose>) = Vec(ps.sumOf { it.x } / ps.size, ps.sumOf { it.y } / ps.size)
+        val c0 = middle(pairs.map { it.first }); val c1 = middle(pairs.map { it.second })
+        // The turn that best carries where everyone was (around the middle) onto where they end up.
+        var cross = 0.0; var dot = 0.0
+        for ((p, q) in pairs) { val u = Body.pos(p) - c0; val v = Body.pos(q) - c1; cross += u.x * v.y - u.y * v.x; dot += u.dot(v) }
+        val shorter = if (kotlin.math.hypot(cross, dot) < 1e-6) normDeg(pairs[0].second.heading - pairs[0].first.heading)
+        else kotlin.math.atan2(cross, dot) * 180 / PI
+        return Motion(c0, c1, turned(shorter, piece.turn))
+    }
+
+    /**
+     * The picture part-way between two points, for animating the transition. Each jumper flies
+     * straight to their next place, turning the way their pose in [b] asks. Jumpers in one of [b]'s
+     * pieces instead move with the piece: its middle flies straight and the piece turns about it.
+     */
+    fun interpolate(a: Point, b: Point, t: Double): Point {
+        val motions = b.pieces.associateWith { motion(a, b, it) }
+        return a.copy(
+            poses = a.poses.map { p ->
+                val q = b.pose(p.slotId) ?: return@map p
+                fun mix(u: Double, v: Double) = u + (v - u) * t
+                val m = b.piece(p.slotId)?.let { motions[it] }
+                val at: Vec
+                val heading: Double
+                if (m != null) {
+                    val arm = Body.pos(p) - m.c0
+                    // Where turning with the piece alone would leave this jumper; any difference is flown out along the way.
+                    val rigidEnd = m.c1 + arm.rotate(m.theta)
+                    at = m.c0 + (m.c1 - m.c0) * t + arm.rotate(m.theta * t) + (Body.pos(q) - rigidEnd) * t
+                    heading = p.heading + m.theta * t + normDeg(q.heading - (p.heading + m.theta)) * t
+                } else {
+                    at = Vec(mix(p.x, q.x), mix(p.y, q.y))
+                    heading = p.heading + turned(normDeg(q.heading - p.heading), q.turn) * t
+                }
+                p.copy(
+                    x = at.x, y = at.y, z = mix(p.z, q.z), heading = normDeg(heading),
+                    leftArm = mix(p.leftArm, q.leftArm), rightArm = mix(p.rightArm, q.rightArm),
+                    leftAngle = mix(p.leftAngle, q.leftAngle), rightAngle = mix(p.rightAngle, q.rightAngle),
+                    stance = if (t < 0.5) p.stance else q.stance,
+                )
+            }
+        )
+    }
+
+    /**
+     * Sets which way the given jumpers turn on the way into a point (0 the shorter way, 1 clockwise,
+     * -1 anticlockwise). For someone in a piece, it is the piece that is told.
+     */
+    fun setTurn(jump: Jump, index: Int, ids: Set<Int>, turn: Int): Jump = editPoint(jump, index) { pt ->
+        pt.copy(
+            pieces = pt.pieces.map { if (it.ids.any { id -> id in ids }) it.copy(turn = turn) else it },
+            poses = pt.poses.map { if (it.slotId in ids && pt.piece(it.slotId) == null) it.copy(turn = turn) else it },
+        )
+    }
+
+    /** The way the given jumpers turn into the point, if they all turn the same way; otherwise null. */
+    fun turnOf(point: Point, ids: Set<Int>): Int? =
+        point.poses.filter { it.slotId in ids }.map { point.piece(it.slotId)?.turn ?: it.turn }.distinct().singleOrNull()
+
+    /** Makes the given jumpers fly into the point as one piece, taking them out of any piece they were in. */
+    fun makePiece(jump: Jump, index: Int, ids: Set<Int>): Jump = editPoint(jump, index) { pt ->
+        val rest = pt.pieces.map { it.copy(ids = it.ids.filter { id -> id !in ids }) }.filter { it.ids.size >= 2 }
+        if (ids.size < 2) pt.copy(pieces = rest) else pt.copy(pieces = rest + Piece(ids.sorted()))
+    }
+
+    /** Breaks up every piece that any of the given jumpers is in. */
+    fun splitPieces(jump: Jump, index: Int, ids: Set<Int>): Jump =
+        editPoint(jump, index) { pt -> pt.copy(pieces = pt.pieces.filter { it.ids.none { id -> id in ids } }) }
 
     /** Slots whose centre lies inside the closed polygon [path]. */
     fun inside(point: Point, path: List<Vec>): Set<Int> = point.poses.filter { p ->

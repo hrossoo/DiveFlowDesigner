@@ -57,6 +57,8 @@ object JumpLink {
         jump.points.forEach { w.uint(it.view.ordinal) }
         jump.points.forEach { pt -> pt.poses.forEach { w.int(scaled(it.z, 100)) } }
         jump.points.forEach { w.flag(it.plane) }
+        jump.points.forEach { pt -> pt.poses.forEach { w.int(it.turn) } }
+        jump.points.forEach { pt -> w.uint(pt.pieces.size); pt.pieces.forEach { pc -> w.int(pc.turn); w.uint(pc.ids.size); pc.ids.forEach { w.uint(it) } } }
         return base64(w.bytes.toByteArray())
     }
 
@@ -89,7 +91,10 @@ object JumpLink {
         val raised = viewed.map { pt -> pt.copy(poses = pt.poses.map { p -> if (r.at < r.data.size) p.copy(z = r.int() / 100.0) else p }) }
         // Also added later: the frame in the plane before exit.
         val boarded = raised.map { pt -> if (r.at < r.data.size) pt.copy(plane = r.flag()) else pt }
-        return Jump(name = name, slots = slots, points = boarded, roster = roster, aircraft = planes, tunnelFt = tunnel, load = load, flying = flying)
+        // Also added later: which way each jumper turns into a point, and who flies as one piece.
+        val turning = boarded.map { pt -> pt.copy(poses = pt.poses.map { p -> if (r.at < r.data.size) p.copy(turn = r.int()) else p }) }
+        val pieced = turning.map { pt -> if (r.at < r.data.size) pt.copy(pieces = List(r.uint()) { val turn = r.int(); Piece(List(r.uint()) { r.uint() }, turn) }) else pt }
+        return Jump(name = name, slots = slots, points = pieced, roster = roster, aircraft = planes, tunnelFt = tunnel, load = load, flying = flying)
     }
 
     private fun base64(data: ByteArray): String = buildString {

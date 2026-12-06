@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -62,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.rosso.formationlab.engine.Block
+import com.rosso.formationlab.engine.Body
 import com.rosso.formationlab.engine.DesignerFile
 import com.rosso.formationlab.engine.Flying
 import com.rosso.formationlab.engine.Grips
@@ -217,6 +219,19 @@ fun EditorScreen(
                             TextButton(onClick = { arms(0.1, 0.0) }) { Text("L arm +") }
                             TextButton(onClick = { arms(0.0, -0.1) }) { Text("R arm -") }
                             TextButton(onClick = { arms(0.0, 0.1) }) { Text("R arm +") }
+                            // How the selection gets here from the point before: which way it turns, and whether it flies as one piece.
+                            if (state.pointIndex > 0 && !state.point.plane) {
+                                val turn = Ops.turnOf(state.point, sel)
+                                TextButton(onClick = { state.apply(Ops.setTurn(jump, state.pointIndex, sel, when (turn) { 0 -> 1; 1 -> -1; else -> 0 })) }) {
+                                    Text("Turns in: " + when (turn) { 0 -> "shorter way"; 1 -> "clockwise"; -1 -> "anticlockwise"; else -> "mixed" })
+                                }
+                                val piece = sel.firstNotNullOfOrNull { state.point.piece(it) }
+                                when {
+                                    piece != null && piece.ids.toSet() == sel || (piece != null && sel.size == 1) ->
+                                        TextButton(onClick = { state.apply(Ops.splitPieces(jump, state.pointIndex, sel)) }) { Text("Split the piece") }
+                                    sel.size >= 2 -> TextButton(onClick = { state.apply(Ops.makePiece(jump, state.pointIndex, sel)) }) { Text("Fly in as a piece") }
+                                }
+                            }
                             TextButton(onClick = { dialog = Dlg.COLOR }) { Text("Colour") }
                             TextButton(onClick = { dialog = Dlg.STANCE }) { Text("Position") }
                             TextButton(onClick = { dialog = Dlg.SYMMETRY }) { Text("Symmetry") }
@@ -330,6 +345,18 @@ fun EditorScreen(
                 val view = vp ?: return@Canvas
                 if (backdrop) drawBackdrop(view, dark)
                 drawFormation(jump, shown, view, measurer, if (anim == null) sel else emptySet(), grips, ink)
+                if (anim == null && !state.side) {
+                    // Pieces flying into this point: a ring round each, with the way it turns.
+                    for (piece in shown.pieces) {
+                        val members = shown.poses.filter { it.slotId in piece.ids }
+                        if (members.size < 2) continue
+                        val c = Ops.centroid(shown, piece.ids.toSet())
+                        val r = (members.maxOf { (Body.pos(it) - c).len() } + 1.25).toFloat() * view.scale
+                        val o = view.screen(c)
+                        drawCircle(ink.copy(alpha = 0.55f), r, o, style = Stroke(max(2f, view.scale * 0.03f), pathEffect = PathEffect.dashPathEffect(floatArrayOf(view.scale * 0.35f, view.scale * 0.2f))))
+                        label(measurer, "piece: " + when (piece.turn) { 1 -> "clockwise"; -1 -> "anticlockwise"; else -> "shorter way" }, Offset(o.x, o.y - r - view.scale * 0.28f), max(13f, view.scale * 0.26f), ink, edge = false)
+                    }
+                }
                 if (anim == null) {
                     // Handles on the selection: one to turn it, and one on each hand of a single jumper.
                     state.handHandles(shown).forEach { (_, h) -> drawCircle(ACCENT, max(11f, view.scale * 0.13f), view.screen(h), style = Stroke(max(3f, view.scale * 0.035f))) }
@@ -349,6 +376,7 @@ fun EditorScreen(
             val status = buildString {
                 append("${jump.slots.size} jumpers")
                 if (state.point.name.isNotBlank()) append(" · ${state.point.name}")
+                if (state.pointIndex > 0 && sel.isNotEmpty() && !state.side) Ops.turnOf(state.point, sel)?.takeIf { it != 0 }?.let { append(if (it > 0) " · turns in clockwise" else " · turns in anticlockwise") }
                 if (state.side) append(if (jump.flying.horizontal) " · from behind: drag up or down to set a flyer's level" else " · side view: drag up or down to set a jumper's level")
                 else if (state.point.view != View.TOP) append(" · ${state.point.view.title.lowercase()}")
                 if (open > 0) append(" · $open grip(s) can close")

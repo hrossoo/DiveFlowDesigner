@@ -731,4 +731,50 @@ class EngineTest {
         val hand = Body.hand(near.points[0].pose(ids[0])!!, Stance.BELLY, false)
         assertTrue((hand - shoulder).len() < 1e-6, "the hand should land on the shoulder")
     }
+
+    @Test
+    fun aJumperTurnsTheWayTheNextPointAsks() {
+        val start = Point(poses = listOf(Pose(1, 0.0, 0.0, heading = 0.0)))
+        fun end(turn: Int, heading: Double = 90.0) = Point(poses = listOf(Pose(1, 0.0, 0.0, heading = heading, turn = turn)))
+        // A quarter turn to the right: the shorter way and clockwise agree; anticlockwise goes the long way round.
+        assertEquals(45.0, Ops.interpolate(start, end(0), 0.5).poses[0].heading, 1e-9)
+        assertEquals(45.0, Ops.interpolate(start, end(1), 0.5).poses[0].heading, 1e-9)
+        assertEquals(-135.0, Ops.interpolate(start, end(-1), 0.5).poses[0].heading, 1e-9)
+        // Facing the same way at both ends: no turn the shorter way, a full circle if a direction is asked for.
+        assertEquals(0.0, Ops.interpolate(start, end(0, 0.0), 0.5).poses[0].heading, 1e-9)
+        assertEquals(180.0, kotlin.math.abs(Ops.interpolate(start, end(1, 0.0), 0.5).poses[0].heading), 1e-9)
+        // Everyone still arrives exactly on the next point.
+        assertEquals(90.0, Ops.interpolate(start, end(-1), 1.0).poses[0].heading, 1e-9)
+    }
+
+    @Test
+    fun aPieceTurnsAboutItsOwnMiddleAndKeepsItsShape() {
+        // Two jumpers side by side swap ends while their pair moves 4 m to the right: a half turn of the piece.
+        val a = Point(poses = listOf(Pose(1, -1.0, 0.0, heading = 0.0), Pose(2, 1.0, 0.0, heading = 0.0)))
+        val moved = listOf(Pose(1, 5.0, 0.0, heading = 180.0), Pose(2, 3.0, 0.0, heading = 180.0))
+        val loose = Point(poses = moved)
+        val piece = Point(poses = moved, pieces = listOf(Piece(listOf(1, 2), turn = 1)))
+        fun gap(p: Point) = (Body.pos(p.poses[0]) - Body.pos(p.poses[1])).len()
+        // Flying separately, they pass through each other half-way. As a piece, they stay 2 m apart all the way.
+        assertTrue(gap(Ops.interpolate(a, loose, 0.5)) < 0.01)
+        for (t in listOf(0.25, 0.5, 0.75)) assertEquals(2.0, gap(Ops.interpolate(a, piece, t)), 1e-9)
+        // Half-way, the piece's middle is half-way and it has made a quarter turn clockwise.
+        val half = Ops.interpolate(a, piece, 0.5)
+        assertEquals(2.0, (half.poses[0].x + half.poses[1].x) / 2, 1e-9)
+        assertEquals(90.0, half.poses[0].heading, 1e-9)
+        assertEquals(-1.0, half.poses[0].y, 1e-9)   // jumper 1 swings round the top of the picture
+        // The other way round, jumper 1 swings round the bottom instead. Both arrive exactly on the point.
+        val other = Ops.interpolate(a, piece.copy(pieces = listOf(Piece(listOf(1, 2), turn = -1))), 0.5)
+        assertEquals(1.0, other.poses[0].y, 1e-9)
+        assertEquals(moved, Ops.interpolate(a, piece, 1.0).poses.map { it.copy(heading = it.heading) })
+        // Pieces and turn directions survive a jump file and a link, and deleting a jumper tidies the piece away.
+        val jump = Jump(name = "Block", slots = listOf(Slot(1, 0, Stance.BELLY), Slot(2, 0, Stance.BELLY)), points = listOf(a, piece))
+        assertEquals(piece.pieces, JumpFile.decode(JumpFile.encode(jump)).points[1].pieces)
+        assertEquals(piece.pieces, JumpLink.decode(JumpLink.encode(jump)).points[1].pieces)
+        assertEquals(1, JumpLink.decode(JumpLink.encode(Ops.setTurn(jump, 0, setOf(1), -1))).points[0].poses[0].turn * -1)
+        assertTrue(Ops.removeSlots(jump, setOf(2)).points[1].pieces.isEmpty())
+        assertEquals(1, Ops.turnOf(piece, setOf(1, 2)))
+        assertTrue(Ops.splitPieces(jump, 1, setOf(1)).points[1].pieces.isEmpty())
+        assertEquals(listOf(Piece(listOf(1, 2))), Ops.makePiece(Ops.splitPieces(jump, 1, setOf(1)), 1, setOf(2, 1)).points[1].pieces)
+    }
 }

@@ -365,7 +365,7 @@ private fun HomeScreen(store: Store, online: Online, onSignIn: () -> Unit, onOnl
                             "Build formations" to "Drag jumpers into place or drop in a ready-made star, donut, diamond, zipper or line. Hands turn green when a grip closes. Fly it belly, head-up, head-down or mixed, and draw vertical dives from the side too.",
                             "Build a big-way" to "Start from a round base with pods, and as many spines and ribs as you ask for, head-up or head-down: an 8-way base with pods and 8 spines of 4 ribs is a 200-way. Then adjust it by hand.",
                             "Fly it horizontally" to "Plan wingsuit flocks, canopy formations (CRW) and XRW with slot formations: vee, echelon, line abreast, stack, wedge and diamond.",
-                            "Sequence the dive" to "Add points, play the moves between them, and let the puzzler re-slot people so everyone flies the shortest way.",
+                            "Sequence the dive" to "Add points, play the moves between them, and let the puzzler re-slot people so everyone flies the shortest way. Say which way each jumper turns, and fly groups as one piece for block moves.",
                             "Load the plane" to "Pick the aircraft, compare door sizes side by side, and seat the load so the right people are by the door.",
                             "Brief and share" to "Present full screen with a clicker, export pictures and a PDF dive manual, and send the jump file to your team.",
                         ).forEach { (title, text) ->

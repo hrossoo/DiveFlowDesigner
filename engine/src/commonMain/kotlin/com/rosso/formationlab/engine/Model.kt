@@ -80,7 +80,17 @@ data class Pose(
     val stance: Stance? = null,
     /** Height above the level of the formation, in metres (up is positive). Only shows in the side view. */
     val z: Double = 0.0,
+    /** Which way this jumper turns on the way into this point: 0 the shorter way, 1 clockwise, -1 anticlockwise. */
+    val turn: Int = 0,
 )
+
+/**
+ * Jumpers who fly into a point as one piece: they keep their places relative to each other and the
+ * piece turns about its own middle, as the pieces of a block move do. [turn] is the way the piece
+ * turns: 0 the shorter way, 1 clockwise, -1 anticlockwise.
+ */
+@Serializable
+data class Piece(val ids: List<Int>, val turn: Int = 0)
 
 /** Where a point is looked at from. Most are seen from above; MFS also draws some from the side or from below. */
 @Serializable
@@ -91,7 +101,10 @@ data class Point(
     val name: String = "", val poses: List<Pose> = emptyList(), val view: View = View.TOP,
     /** The frame before exit: everyone in their seat, drawn inside the cabin of their plane. */
     val plane: Boolean = false,
+    /** Groups that fly into this point as one piece. Nobody is in two. */
+    val pieces: List<Piece> = emptyList(),
 ) {
+    fun piece(slotId: Int): Piece? = pieces.firstOrNull { slotId in it.ids }
     fun pose(slotId: Int): Pose? = poses.firstOrNull { it.slotId == slotId }
 }
 
