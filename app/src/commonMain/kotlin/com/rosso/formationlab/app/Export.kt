@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
+import com.rosso.formationlab.engine.DesignerFile
 import com.rosso.formationlab.engine.Gif
 import com.rosso.formationlab.engine.Grips
 import com.rosso.formationlab.engine.Jump
@@ -83,6 +84,10 @@ object Export {
 
     fun jumpFile(sharing: Sharing, jump: Jump) =
         sharing.file("${safeName(jump)}.${JumpFile.EXTENSION}", JumpFile.MIME, JumpFile.encode(jump).encodeToByteArray())
+
+    /** The jump as a Skydive Designer ".jump" file. */
+    fun designerFile(sharing: Sharing, jump: Jump) =
+        sharing.file("${safeName(jump)}.${DesignerFile.EXTENSION}", JumpFile.MIME, DesignerFile.encode(jump).encodeToByteArray())
 
     fun png(sharing: Sharing, jump: Jump, index: Int, measurer: TextMeasurer) =
         sharing.file("${safeName(jump)}-point${index + 1}.png", "image/png", encodePng(image(jump, jump.points[index], measurer)))

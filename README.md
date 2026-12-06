@@ -28,6 +28,7 @@ are manual: download the newer APK and install it over the old one; your jumps a
 | **Dive builder** | Draw competition rounds by association, discipline and class: USPA 4-way, 8-way, 10-way and 16-way FS, 4-way VFS and 2-way MFS with their classes, plus the international Open classes. Or turn any of your own jumps into a pool. |
 | **Brief and share** | Full-screen presentation mode (works with a Bluetooth clicker), picture export, an animated GIF of the dive, a PDF dive manual, and a narrow manifest picture sized for 58 mm receipt printers. |
 | **Send a jump** | Share a link that carries the whole jump (anyone who opens it gets their own copy on the website), or send the jump file. |
+| **Skydive Designer files** | Open `.jump` files saved by the Skydive Designer app, and (experimentally) save a jump in that format. |
 
 ![Editor with a 4-way star, grips closed](docs/editor.png)
 

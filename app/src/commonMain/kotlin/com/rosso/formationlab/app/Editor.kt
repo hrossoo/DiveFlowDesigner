@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.rosso.formationlab.engine.Block
+import com.rosso.formationlab.engine.DesignerFile
 import com.rosso.formationlab.engine.Flying
 import com.rosso.formationlab.engine.Grips
 import com.rosso.formationlab.engine.HandState
@@ -164,6 +165,13 @@ fun EditorScreen(
                         item("Share as a link") { Export.link(sharing, jump).let { if (it.isNotEmpty()) note = it } }
                         item("Share jump file") { Export.jumpFile(sharing, jump) }
                         item("Share dive as animated GIF") { Export.gif(sharing, jump, measurer) }
+                        item("Share as Skydive Designer file (experimental)") {
+                            Export.designerFile(sharing, jump)
+                            val unsure = DesignerFile.unconfirmed(jump)
+                            note = "Saved as a .jump file. This export has not been tested in Skydive Designer yet." +
+                                (if (unsure.isEmpty()) "" else " The file names for these body positions are guesses: ${unsure.joinToString(", ") { it.title }}.") +
+                                " Arm positions, seating and door sizes are not part of that format."
+                        }
                         item("Share this point as image") { Export.png(sharing, jump, state.pointIndex, measurer) }
                         item("Share this point as PDF") { Export.pdf(sharing, jump, measurer, state.pointIndex) }
                         item("Share dive manual (PDF)") { Export.pdf(sharing, jump, measurer) }

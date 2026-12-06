@@ -26,7 +26,7 @@ private fun copyText(text: String) {
 }
 
 private fun pickFile(onText: (String) -> Unit) {
-    js("{ const i = document.createElement('input'); i.type = 'file'; i.accept = '.fplan,.json,application/json'; i.onchange = () => { const f = i.files[0]; if (f) f.text().then(t => onText(t)); }; i.click(); }")
+    js("{ const i = document.createElement('input'); i.type = 'file'; i.accept = '.fplan,.jump,.json,application/json'; i.onchange = () => { const f = i.files[0]; if (f) f.text().then(t => onText(t)); }; i.click(); }")
 }
 
 /** Everything is kept in this browser's local storage, under one prefix. */

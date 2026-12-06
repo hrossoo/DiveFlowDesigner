@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.rosso.formationlab.engine.Body
+import com.rosso.formationlab.engine.DesignerFile
 import com.rosso.formationlab.engine.DivePool
 import com.rosso.formationlab.engine.History
 import com.rosso.formationlab.engine.Jump
@@ -46,8 +47,13 @@ class Store(private val storage: Storage) {
         return id
     }
 
-    /** Adds a jump from the text of a shared jump file. Throws if it is not one of ours. */
-    fun import(text: String): String = create(JumpFile.decode(text))
+    /**
+     * Adds a jump from the text of a file: one of our own jump files, or a Skydive Designer ".jump"
+     * file. Returns the new jump's id and any notes about things that could not be carried over.
+     * Throws if the text is neither.
+     */
+    fun import(text: String): Pair<String, List<String>> =
+        if (DesignerFile.looksLike(text)) DesignerFile.decode(text).let { create(it.jump) to it.notes } else create(JumpFile.decode(text)) to emptyList()
 
     fun pools(): List<DivePool> = storage.keys("pools/").sorted()
         .mapNotNull { k -> runCatching { JumpFile.decodePool(storage.read(k)!!) }.getOrNull() }

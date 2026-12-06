@@ -93,7 +93,13 @@ private fun Root(incoming: String?, onIncomingHandled: () -> Unit) {
     var backdrop by remember { mutableStateOf(store.backdrop) }
 
     fun open(id: String) { editor = EditorState(store, id, store.load(id)); screen = Screen.EDITOR }
-    fun import(text: String) { runCatching { open(store.import(text)) }.onFailure { note = "That file is not a DiveFlowDesigner jump." } }
+    fun import(text: String) {
+        runCatching {
+            val (id, notes) = store.import(text)
+            open(id)
+            if (notes.isNotEmpty()) note = "Opened, with these differences:\n" + notes.joinToString("\n") { "- $it" }
+        }.onFailure { note = "That file is not a DiveFlowDesigner or Skydive Designer jump." }
+    }
 
     LaunchedEffect(incoming) { incoming?.let { import(it); onIncomingHandled() } }
     note?.let { Notice(it) { note = null } }
@@ -188,7 +194,7 @@ private fun HomeScreen(store: Store, onOpen: (String) -> Unit, onImport: (String
                                     onOpen(store.create(Ops.addBlock(Jump(name = name, flying = baseFlying), Block.STAR, baseSize, Vec.ZERO, baseFlying).first))
                                 }) { Text("Create jump") }
                                 TextButton(onClick = onBuilder) { Text("Draw a dive from a pool") }
-                                TextButton(onClick = pickFile) { Text("Open a jump file") }
+                                TextButton(onClick = pickFile) { Text("Open a jump file (.fplan or .jump)") }
                             }
                         }
                     }

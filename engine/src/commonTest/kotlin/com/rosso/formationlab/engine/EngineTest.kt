@@ -394,4 +394,68 @@ class EngineTest {
         assertTrue(Grips.report(jump, jump.points[0]).all { it.state == HandState.GRIPPED })
         assertEquals(setOf(1, 2, 3, 4), jump.points[1].poses.map { it.slotId }.toSet())
     }
+
+    @Test
+    fun designerFilesAreReadIntoOurJumps() {
+        // Same layout as a real file, with made-up content.
+        val file = """{
+          "docVersion": 2, "tunnelFt": 0, "whiteBackpacks": false,
+          "people": [{"name": "Ana"}, {"name": "Bo"}, {"name": "Cy"}],
+          "planes": [{"id": "11111111-2222-3333-4444-555555555555", "name": "Otter", "slotCount": 21, "floaters": 8, "cameras": [], "autoColour": "#E6194B", "manualColour": null}],
+          "jumpers": [
+            {"color": "#F44336", "selected": false, "person": {"name": "Ana"}, "planeSlot": {"index": 7, "planeId": "11111111-2222-3333-4444-555555555555"}},
+            {"color": "#0433FF", "selected": true, "person": {"name": "Dee"}, "planeSlot": {"index": 7, "planeId": "11111111-2222-3333-4444-555555555555"}},
+            {"color": "#00FF00", "selected": false}
+          ],
+          "points": [
+            {"inter": false, "slots": [
+              {"angleDeg": 359.6, "origin": [4.1, 82.0], "stance": "headDown", "info": null},
+              {"angleDeg": 90.0, "origin": [-82.0, 0.0], "stance": "headDown", "info": null},
+              {"angleDeg": 180.0, "origin": [0.0, -164.0], "stance": "somethingNew", "info": null}]},
+            {"inter": true, "slots": [
+              {"angleDeg": 10.0, "origin": [0.0, 0.0], "stance": "headDown", "info": null},
+              {"angleDeg": 20.0, "origin": [82.0, 0.0], "stance": "belly", "info": null},
+              {"angleDeg": 30.0, "origin": [164.0, 0.0], "stance": "somethingNew", "info": null}]}
+          ]
+        }"""
+        assertTrue(DesignerFile.looksLike(file)); assertFalse(DesignerFile.looksLike(JumpFile.encode(Jump()))); assertFalse(DesignerFile.looksLike("nonsense"))
+        val got = DesignerFile.decode(file, "Record attempt")
+        val j = got.jump
+        assertEquals("Record attempt", j.name)
+        assertEquals(listOf("Ana", "Bo", "Cy", "Dee"), j.roster.map { it.name }) // Dee was on a jumper but missing from the list
+        assertEquals(listOf(Stance.HEAD_DOWN, Stance.HEAD_DOWN, Stance.BELLY), j.slots.map { it.stance })
+        assertEquals(0xFFF44336.toInt(), j.slots[0].color)
+        assertEquals("Ana", j.person(j.slots[0].personId)!!.name); assertNull(j.slots[2].personId)
+        assertEquals("Otter", j.aircraft.single().name); assertEquals(21, j.aircraft.single().capacity)
+        assertEquals(listOf<Int?>(7, null, null), j.slots.map { it.seat }) // two jumpers claimed seat 7; only one keeps it
+        assertEquals(listOf(1, 1, null), j.slots.map { it.aircraftId })
+        val p = j.points[0].pose(1)!!
+        assertEquals(0.05, p.x, 1e-9); assertEquals(1.0, p.y, 1e-9); assertEquals(-0.4, p.heading, 1e-9)
+        assertEquals(-2.0, j.points[0].pose(3)!!.y, 1e-9)
+        assertEquals("Inter", j.points[1].name); assertNull(j.tunnelFt)
+        assertTrue(got.notes.any { "somethingNew" in it }); assertTrue(got.notes.any { "change body position" in it })
+        assertTrue(runCatching { DesignerFile.decode("""{"docVersion":2,"jumpers":[],"points":[]}""") }.isFailure)
+    }
+
+    @Test
+    fun ourJumpsAreWrittenAsDesignerFilesAndComeBackTheSame() {
+        var j = Ops.addPoint(Ops.addBlock(Jump(name = "Head-down 6", tunnelFt = 16.0, flying = Flying.HEAD_DOWN), Block.STAR, 6, Vec.ZERO, Flying.HEAD_DOWN).first, 0)
+        j = Ops.rotate(j, 1, j.slots.map { it.id }.toSet(), 40.0)
+        j = Manifest.setRoster(j, "Ana\nBo")
+        j = Manifest.assignPerson(Manifest.assignPerson(j, 1, 1), 4, 2)
+        j = Seating.autoSeat(Manifest.assignAircraft(Manifest.addAircraft(j, "Otter", 22), setOf(1, 2, 3), 1), 1)
+        val text = DesignerFile.encode(j, Random(5))
+        assertTrue(DesignerFile.looksLike(text))
+        assertTrue("\"stance\": \"headDown\"" in text); assertTrue("\"docVersion\": 2" in text)
+        assertTrue(DesignerFile.unconfirmed(j).isEmpty())
+        assertEquals(setOf(Stance.BELLY), DesignerFile.unconfirmed(Ops.addBlock(Jump(), Block.STAR, 4).first))
+
+        val back = DesignerFile.decode(text, j.name).jump
+        assertEquals(j.slots.map { Triple(it.color, it.stance, it.personId) }, back.slots.map { Triple(it.color, it.stance, it.personId) })
+        assertEquals(j.slots.map { it.aircraftId to it.seat }, back.slots.map { it.aircraftId to it.seat })
+        assertEquals(j.roster, back.roster); assertEquals(16.0, back.tunnelFt); assertEquals(Flying.HEAD_DOWN, back.flying)
+        for ((a, b) in j.points.flatMap { it.poses }.zip(back.points.flatMap { it.poses })) {
+            assertEquals(a.x, b.x, 1e-9); assertEquals(a.y, b.y, 1e-9); assertEquals(a.heading, b.heading, 1e-9)
+        }
+    }
 }
