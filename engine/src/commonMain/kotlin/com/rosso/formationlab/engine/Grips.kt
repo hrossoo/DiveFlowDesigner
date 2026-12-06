@@ -10,7 +10,7 @@ object Grips {
         // Legs, plus the feet of a head-down flyer, which are up where a hand can take them.
         val legs = Body.legs(b, s) + if (s == Stance.HEAD_DOWN) Body.feetUp(b) else emptyList()
         if (!Body.hasArms(s)) return legs
-        return legs + listOf(Body.shoulder(b, s, true), Body.shoulder(b, s, false), Body.hand(b, s, true), Body.hand(b, s, false))
+        return legs + listOf(Body.shoulder(b, s, true), Body.shoulder(b, s, false), Body.hand(b, s, true), Body.hand(b, s, false), Body.head(b, s))
     }
 
     /**

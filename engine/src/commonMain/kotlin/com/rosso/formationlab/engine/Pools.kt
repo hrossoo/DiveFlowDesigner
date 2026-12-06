@@ -68,7 +68,7 @@ object Pools {
         "Donut", "Hook", "Adder", "Star", "Crank", "Satellite", "Sidebody", "Phalanx",
     )
     /** The 4-way FS pool with whatever pictures have been drawn so far. */
-    private val fs4All = (fs4Blocks + fs4Randoms).map { it.copy(pictures = PoolPictures.of("FS4", it)) }
+    private val fs4All = (fs4Blocks + fs4Randoms).map { it.copy(pictures = PoolPictures.of("FS4", it), views = PoolPictures.views("FS4", it)) }
     private val fs4BlocksDrawn = fs4All.filter { it.isBlock }
     private val fs4RandomsDrawn = fs4All.filter { !it.isBlock }
 
@@ -82,7 +82,7 @@ object Pools {
         "Caterpillar", "Stairstep", "Hourglass", "Hope Diamond", "Rubik", "Diamond Flake", "Arrowhead", "Iroquois",
         "Springbok", "Double Meekers", "Open Facing Diamond", "Double Spiders", "Zipper Flake", "Compressed Accordion", "Venus", "Compass",
     )
-    private val fs8All = (fs8Blocks + fs8Randoms).map { it.copy(pictures = PoolPictures.of("FS8", it)) }
+    private val fs8All = (fs8Blocks + fs8Randoms).map { it.copy(pictures = PoolPictures.of("FS8", it), views = PoolPictures.views("FS8", it)) }
     private val fs8BlocksDrawn = fs8All.filter { it.isBlock }
     private val fs8RandomsDrawn = fs8All.filter { !it.isBlock }
 
@@ -104,7 +104,7 @@ object Pools {
         "Cross", "Gulley", "Shoeshine", "Box", "Wave", "Double Joker", "Mixed Star", "T-Bird", "Flock", "Anchor", "Rebel",
         "Chemtrails", "Double Rebel", "Trident", "Cortex", "Mixed Wave",
     )
-    private val vfsAll = (vfsBlocks + vfsRandoms).map { it.copy(pictures = PoolPictures.of("VFS", it)) }
+    private val vfsAll = (vfsBlocks + vfsRandoms).map { it.copy(pictures = PoolPictures.of("VFS", it), views = PoolPictures.views("VFS", it)) }
     private val vfsBlocksDrawn = vfsAll.filter { it.isBlock }
     private val vfsRandomsDrawn = vfsAll.filter { !it.isBlock }
 
@@ -117,6 +117,10 @@ object Pools {
         "MindWarp", "Double Spock", "Vertical Compressed", "Thermometer", "Vice Versa", "Belgian Waffle", "T-Square", "Tetris",
         "Upright Star", "Belly Star", "Waffle Maker", "Caterpillar", "Half Rebel", "Versa Vice", "Upright Half Rebel", "Mixed Cat",
     )
+
+    private val mfsAll = (mfsBlocks + mfsRandoms).map { it.copy(pictures = PoolPictures.of("MFS", it), views = PoolPictures.views("MFS", it)) }
+    private val mfsBlocksDrawn = mfsAll.filter { it.isBlock }
+    private val mfsRandomsDrawn = mfsAll.filter { !it.isBlock }
 
     private fun cls(assoc: String, discipline: String, category: String, jumpers: Int, flying: Flying, items: List<PoolItem>, minPoints: Int, rounds: Int, note: String = "", final: PoolItem? = null) =
         DrawClass(assoc, discipline, category, DivePool("$assoc $discipline $category".trim(), jumpers, items, minPoints, flying, rounds, final), note)
@@ -140,9 +144,9 @@ object Pools {
         cls(USPA, VFS, "Open", 4, Flying.MIXED, vfsBlocksDrawn + vfsRandomsDrawn, 5, 10),
         cls(USPA, VFS, "Advanced", 4, Flying.MIXED, vfsBlocksDrawn.only("1,2,3,4,7,8,9,11,12,13,14,16,17,18,20,21,22") + vfsRandomsDrawn.only("A,B,C,E,J,K,L,Q"), 4, 10),
         cls(USPA, VFS, "Intermediate", 4, Flying.MIXED, vfsBlocksDrawn.only("1,2,3,7,8,12,13,14,21,22") + vfsRandomsDrawn.only("A,B,E,J,L"), 3, 6),
-        cls(USPA, MFS, "Open", 2, Flying.MIXED, mfsBlocks + mfsRandoms, 5, 10),
-        cls(USPA, MFS, "Advanced", 2, Flying.MIXED, mfsBlocks.except("4,12,13,16") + mfsRandoms.except("A,F,P"), 4, 10),
-        cls(USPA, MFS, "Intermediate", 2, Flying.MIXED, mfsBlocks.only("5,6,7,8,10,17,20,22") + mfsRandoms.only("D,G,H,J,K,L,M,Q"), 3, 6),
+        cls(USPA, MFS, "Open", 2, Flying.MIXED, mfsBlocksDrawn + mfsRandomsDrawn, 5, 10),
+        cls(USPA, MFS, "Advanced", 2, Flying.MIXED, mfsBlocksDrawn.except("4,12,13,16") + mfsRandomsDrawn.except("A,F,P"), 4, 10),
+        cls(USPA, MFS, "Intermediate", 2, Flying.MIXED, mfsBlocksDrawn.only("5,6,7,8,10,17,20,22") + mfsRandomsDrawn.only("D,G,H,J,K,L,M,Q"), 3, 6),
         // The international Open classes use the same pools as USPA Open.
         cls(FAI, FS4, "Open", 4, Flying.BELLY, fs4BlocksDrawn + fs4RandomsDrawn, 5, 10, "Same pool as USPA Open."),
         cls(FAI, FS8, "Open", 8, Flying.BELLY, fs8BlocksDrawn + fs8RandomsDrawn, 5, 10, "Same pool as USPA Open."),

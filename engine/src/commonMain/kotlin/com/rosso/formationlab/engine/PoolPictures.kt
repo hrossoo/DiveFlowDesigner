@@ -238,6 +238,11 @@ internal object PoolPictures {
         VFS-22b | 150 | 370,100,90,d 268,253,90,d 372,402,-90,d 475,247,-90,d | 1h4 2h3
     """
 
+    // MFS pictures have two flyers. Body positions: b belly, k back, u head-up, d head-down, p full
+    // length in a side view. The fifth field says when a picture is seen from the side or from below.
+    private val MFS = """
+    """
+
     private fun parse(text: String): Map<String, Spec> = text.lines().map { it.trim() }
         .filter { it.isNotEmpty() && !it.startsWith("#") }
         .associate { line ->
@@ -247,7 +252,7 @@ internal object PoolPictures {
             parts[0] to Spec(parts[2], parts[3], parts[1].toDouble(), view)
         }
 
-    private val all: Map<String, Spec> by lazy { parse(FS4) + parse(FS8) + parse(VFS) }
+    private val all: Map<String, Spec> by lazy { parse(FS4) + parse(FS8) + parse(VFS) + parse(MFS) }
 
     /**
      * The pictures of one pool item: one for a random, two (start and end) for a block. Empty if
