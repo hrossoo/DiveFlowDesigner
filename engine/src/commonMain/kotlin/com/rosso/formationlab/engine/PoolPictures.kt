@@ -171,6 +171,10 @@ internal object PoolPictures {
         FS8-22b | 97 | 275,180,180 167,315,0 382,340,180 275,470,0 490,315,0 605,180,180 710,340,180 598,470,0 | 1h2 1l3 3h4 3l5 4l2 5l3 5h6 6l7 7h8 8l5
     """
 
+    // VFS pictures name each flyer's body position: d head-down, u head-up.
+    private val VFS = """
+    """
+
     private fun parse(text: String): Map<String, Spec> = text.lines().map { it.trim() }
         .filter { it.isNotEmpty() && !it.startsWith("#") }
         .associate { line ->
@@ -178,7 +182,7 @@ internal object PoolPictures {
             code to Spec(rough, grips, units.toDouble())
         }
 
-    private val all: Map<String, Spec> by lazy { parse(FS4) + parse(FS8) }
+    private val all: Map<String, Spec> by lazy { parse(FS4) + parse(FS8) + parse(VFS) }
 
     /**
      * The pictures of one pool item: one for a random, two (start and end) for a block. Empty if
