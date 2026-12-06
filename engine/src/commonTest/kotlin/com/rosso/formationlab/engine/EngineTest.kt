@@ -421,7 +421,7 @@ class EngineTest {
         assertTrue(DesignerFile.looksLike(file)); assertFalse(DesignerFile.looksLike(JumpFile.encode(Jump()))); assertFalse(DesignerFile.looksLike("nonsense"))
         val got = DesignerFile.decode(file, "Record attempt")
         val j = got.jump
-        assertEquals("Record attempt", j.name)
+        assertEquals("Record attempt", j.name) // no title in the file, so the given name is used
         assertEquals(listOf("Ana", "Bo", "Cy", "Dee"), j.roster.map { it.name }) // Dee was on a jumper but missing from the list
         assertEquals(listOf(Stance.HEAD_DOWN, Stance.HEAD_DOWN, Stance.BELLY), j.slots.map { it.stance })
         assertEquals(0xFFF44336.toInt(), j.slots[0].color)
@@ -449,6 +449,8 @@ class EngineTest {
         assertTrue("\"stance\": \"headDown\"" in text); assertTrue("\"docVersion\": 2" in text)
         assertTrue(DesignerFile.unconfirmed(j).isEmpty())
         assertEquals(setOf(Stance.BELLY), DesignerFile.unconfirmed(Ops.addBlock(Jump(), Block.STAR, 4).first))
+        assertTrue("\"title\": \"Head-down 6\"" in text)
+        assertEquals("Head-down 6", DesignerFile.decode(text, "ignored").jump.name) // the title in the file wins
 
         val back = DesignerFile.decode(text, j.name).jump
         assertEquals(j.slots.map { Triple(it.color, it.stance, it.personId) }, back.slots.map { Triple(it.color, it.stance, it.personId) })
@@ -457,5 +459,36 @@ class EngineTest {
         for ((a, b) in j.points.flatMap { it.poses }.zip(back.points.flatMap { it.poses })) {
             assertEquals(a.x, b.x, 1e-9); assertEquals(a.y, b.y, 1e-9); assertEquals(a.heading, b.heading, 1e-9)
         }
+    }
+
+    @Test
+    fun horizontalFlyingBuildsSlotFormationsForWingsuitsAndCanopies() {
+        assertTrue(Flying.WINGSUIT.horizontal && Flying.CANOPY.horizontal && Flying.XRW.horizontal); assertFalse(Flying.MIXED.horizontal)
+        fun group(block: Block, n: Int, flying: Flying) = Ops.addBlock(Jump(flying = flying), block, n, Vec.ZERO, flying).first
+        for (flying in listOf(Flying.WINGSUIT, Flying.CANOPY, Flying.XRW)) for (block in Block.entries.filter { it.horizontal }) for (n in listOf(4, 6, 9, 10)) {
+            val j = group(block, n, flying)
+            assertEquals(n, j.slots.size, "$flying $block $n")
+            val poses = j.points[0].poses
+            assertTrue(poses.all { it.heading == 0.0 }) // everyone flies the same way
+            for (a in poses) for (b in poses) if (a.slotId < b.slotId) assertTrue((Body.pos(a) - Body.pos(b)).len() > 2.0, "$flying $block $n: ${a.slotId} and ${b.slotId} share a slot")
+        }
+        assertTrue(group(Block.VEE, 5, Flying.WINGSUIT).slots.all { it.stance == Stance.WINGSUIT })
+        assertTrue(group(Block.STACK, 4, Flying.CANOPY).slots.all { it.stance == Stance.CRW })
+        assertEquals(listOf(Stance.CANOPY_TOP, Stance.WINGSUIT, Stance.WINGSUIT, Stance.CANOPY_TOP), group(Block.ABREAST, 4, Flying.XRW).slots.map { it.stance })
+
+        // A vee has one leader in front and the others fanned out behind, alternating sides.
+        val vee = group(Block.VEE, 5, Flying.WINGSUIT).points[0].poses
+        assertTrue(vee.drop(1).all { it.y > vee[0].y }); assertEquals(0.0, vee.sumOf { it.x }, 1e-9)
+        // A stack is one above another; a 4-way canopy diamond is 1-2-1.
+        assertTrue(group(Block.STACK, 4, Flying.CANOPY).points[0].poses.all { it.x == 0.0 })
+        assertEquals(listOf(1, 2, 1), group(Block.FLOCK_DIAMOND, 4, Flying.CANOPY).points[0].poses.groupBy { it.y }.toSortedMap().values.map { it.size })
+        assertEquals(listOf(1, 2, 3, 2, 1), group(Block.FLOCK_DIAMOND, 9, Flying.WINGSUIT).points[0].poses.groupBy { it.y }.toSortedMap().values.map { it.size })
+        assertEquals(listOf(1, 2, 3), group(Block.WEDGE, 6, Flying.CANOPY).points[0].poses.groupBy { it.y }.toSortedMap().values.map { it.size })
+
+        // Links and files carry the new kinds of flying.
+        val x = group(Block.ABREAST, 4, Flying.XRW)
+        assertEquals(x.slots.map { it.stance }, JumpLink.decode(JumpLink.encode(x)).slots.map { it.stance })
+        assertEquals(Flying.XRW, JumpLink.decode(JumpLink.encode(x)).flying)
+        assertEquals(x, JumpFile.decode(JumpFile.encode(x)))
     }
 }

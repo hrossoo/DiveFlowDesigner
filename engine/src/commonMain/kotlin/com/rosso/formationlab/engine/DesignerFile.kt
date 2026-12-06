@@ -22,9 +22,10 @@ import kotlin.random.Random
  * jumps between the two programs. The layout was worked out from the structure of a saved file
  * (it is plain JSON); nothing here comes from that app's code.
  *
- * Known for certain from a sample: positions, angles (0 = up, clockwise, same as ours), colours,
- * people, planes, the tunnel size and the "headDown" body position. Not yet confirmed, because no
- * sample has shown them: the names of the other body positions and the size of the length unit.
+ * Known for certain from samples: positions, angles (0 = up, clockwise, same as ours), colours,
+ * people, planes, the tunnel size, the jump title, point names, and the "headDown" and "sit" body
+ * positions. Not yet confirmed, because no sample has shown them: the names of the other body
+ * positions, and the exact size of the length unit.
  */
 object DesignerFile {
     const val EXTENSION = "jump"
@@ -36,12 +37,12 @@ object DesignerFile {
 
     private val json = Json { prettyPrint = true }
 
-    // Body position names. Only "headDown" has been seen in a real file; the rest are best guesses.
+    // Body position names. "headDown" and "sit" have been seen in real files; the rest are best guesses.
     private val stanceNames = listOf(
         Stance.HEAD_DOWN to "headDown", Stance.BELLY to "belly", Stance.SIT to "sit", Stance.STAND to "stand",
-        Stance.WINGSUIT to "wingsuit", Stance.CRW to "crw",
+        Stance.WINGSUIT to "wingsuit", Stance.CRW to "crw", Stance.CANOPY_TOP to "crw",
     )
-    val CONFIRMED_STANCES = setOf(Stance.HEAD_DOWN)
+    val CONFIRMED_STANCES = setOf(Stance.HEAD_DOWN, Stance.SIT)
 
     private fun stanceOf(name: String): Stance? {
         val n = name.lowercase()
@@ -110,11 +111,13 @@ object DesignerFile {
         if (unknown.isNotEmpty()) notes += "Body positions not recognised and shown as belly: ${unknown.joinToString(", ")}"
 
         var changes = false
+        var slotNotes = false
         val ourPoints = points.map { p ->
             val o = p.obj() ?: JsonObject(emptyMap())
             val ps = o["slots"].arr()
+            if (ps.any { it.obj()?.get("info").text()?.isNotBlank() == true }) slotNotes = true
             Point(
-                if ((o["inter"] as? JsonPrimitive)?.booleanOrNull == true) "Inter" else "",
+                o["name"].text()?.takeIf { it.isNotBlank() } ?: if ((o["inter"] as? JsonPrimitive)?.booleanOrNull == true) "Inter" else "",
                 slots.mapIndexed { i, s ->
                     val so = ps.getOrNull(i).obj()
                     val origin = so?.get("origin").arr()
@@ -124,6 +127,7 @@ object DesignerFile {
             )
         }
         if (changes) notes += "Some jumpers change body position between points; each keeps the position from the first point"
+        if (slotNotes) notes += "Notes written on individual slots are not shown"
 
         // Seats: keep each plane's seat numbers unique.
         val seen = HashSet<Pair<Int, Int>>()
@@ -137,7 +141,8 @@ object DesignerFile {
             seated.all { it.stance.vertical } -> Flying.MIXED
             else -> Flying.BELLY
         }
-        val jump = Jump(name = name, slots = seated, points = ourPoints, roster = roster, aircraft = aircraft, tunnelFt = tunnel, flying = flying)
+        val title = root["title"].text()?.takeIf { it.isNotBlank() } ?: name
+        val jump = Jump(name = title, slots = seated, points = ourPoints, roster = roster, aircraft = aircraft, tunnelFt = tunnel, flying = flying)
         // The format has no arm positions, so reach for whatever grips are close.
         return Imported(jump.copy(points = jump.points.map { Grips.autoGrip(jump, it) }), notes)
     }
@@ -152,6 +157,7 @@ object DesignerFile {
         val planeIds = jump.aircraft.associate { it.id to uuid(rng) }
         val root = buildJsonObject {
             put("docVersion", 2)
+            put("title", jump.name)
             put("tunnelFt", jump.tunnelFt?.roundToInt() ?: 0)
             put("whiteBackpacks", false)
             put("people", buildJsonArray { jump.roster.forEach { p -> add(buildJsonObject { put("name", p.name) }) } })
@@ -179,6 +185,7 @@ object DesignerFile {
                 jump.points.forEach { pt ->
                     add(buildJsonObject {
                         put("inter", false)
+                        if (pt.name.isNotBlank()) put("name", pt.name)
                         put("slots", buildJsonArray {
                             jump.slots.forEach { s ->
                                 val p = pt.pose(s.id) ?: Pose(s.id, 0.0, 0.0)

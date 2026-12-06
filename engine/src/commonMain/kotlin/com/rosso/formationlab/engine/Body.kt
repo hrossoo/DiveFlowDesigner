@@ -91,13 +91,18 @@ object Body {
     /** Outline polygon for stances drawn as a shape rather than a body. */
     fun outline(p: Pose, s: Stance): List<Vec> = when (s) {
         Stance.WINGSUIT -> listOf(at(p, 0.85, 0.0), at(p, 0.15, 0.95), at(p, -0.9, 0.4), at(p, -0.9, -0.4), at(p, 0.15, -0.95))
-        Stance.CRW -> listOf(at(p, 0.6, -1.5), at(p, 0.6, 1.5), at(p, -0.6, 1.5), at(p, -0.6, -1.5))
+        // Front view: the canopy sits above the pilot, who hangs at the pose's own position.
+        Stance.CRW -> listOf(at(p, 2.85, -1.6), at(p, 2.85, 1.6), at(p, 2.4, 1.6), at(p, 2.4, -1.6))
+        // Top view: the wing with the pilot just ahead of its leading edge.
+        Stance.CANOPY_TOP -> listOf(at(p, 0.6, -1.5), at(p, 0.6, 1.5), at(p, -0.6, 1.5), at(p, -0.6, -1.5))
         else -> emptyList()
     }
 
     /** Every point that counts toward how much room the jumper takes. */
     fun extent(p: Pose, s: Stance): List<Vec> = when (s) {
-        Stance.WINGSUIT, Stance.CRW -> outline(p, s)
+        Stance.WINGSUIT -> outline(p, s)
+        Stance.CRW -> outline(p, s) + listOf(at(p, -0.9, -0.25), at(p, -0.9, 0.25))
+        Stance.CANOPY_TOP -> outline(p, s) + at(p, 1.15, 0.0)
         else -> listOf(head(p, s), hand(p, s, true), hand(p, s, false)) + legs(p, s) +
             listOf(at(p, 0.3, 0.0), at(p, -0.3, 0.0), at(p, 0.0, 0.3), at(p, 0.0, -0.3))
     }

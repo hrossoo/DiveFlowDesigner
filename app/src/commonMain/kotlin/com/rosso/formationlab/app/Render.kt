@@ -179,31 +179,59 @@ fun DrawScope.drawFormation(
             drawCircle(ACCENT, r, centre, style = Stroke(max(2.5f, s * 0.045f), pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.16f * s, 0.11f * s))))
         }
 
-        if (st == Stance.WINGSUIT || st == Stance.CRW) {
+        if (!Body.hasArms(st)) {
+            // Wingsuits and canopies are drawn as a wing shape.
             val pts = Body.outline(p, st).map { vp.screen(it) }
             fun shape(o: Offset) = Path().apply {
                 moveTo(pts[0].x + o.x, pts[0].y + o.y)
-                if (st == Stance.CRW) pts.drop(1).forEach { lineTo(it.x + o.x, it.y + o.y) } else {
+                if (st != Stance.WINGSUIT) pts.drop(1).forEach { lineTo(it.x + o.x, it.y + o.y) } else {
                     // Wingsuit: swept arm wings, and a leg wing with a shallow notch between the feet.
                     fun curve(f: Double, r: Double, to: Offset) { val c = vp.screen(Body.at(p, f, r)); quadraticBezierTo(c.x + o.x, c.y + o.y, to.x + o.x, to.y + o.y) }
                     curve(0.7, 0.45, pts[1]); curve(-0.25, 0.5, pts[2]); curve(-0.6, 0.0, pts[3]); curve(-0.25, -0.5, pts[4]); curve(0.7, -0.45, pts[0])
                 }
                 close()
             }
+            fun at(fw: Double, r: Double) = vp.screen(Body.at(p, fw, r))
+            val thin = max(1f, s * 0.02f)
             drawPath(shape(drop), Color.Black.copy(alpha = 0.16f))
-            drawPath(shape(Offset.Zero), Brush.linearGradient(listOf(tint(suit, 0.25f), shade(suit, 0.8f)), pts[0], pts[2]))
-            drawPath(shape(Offset.Zero), dark, style = Stroke(edge))
-            if (st == Stance.CRW) {
-                for (i in 1..6) { val r = -1.5 + 3.0 * i / 7; drawLine(dark.copy(alpha = 0.55f), vp.screen(Body.at(p, 0.6, r)), vp.screen(Body.at(p, -0.6, r)), max(1f, s * 0.02f)) }
-                drawLine(dark, vp.screen(Body.at(p, 0.6, -0.9)), vp.screen(Body.at(p, 1.0, 0.0)), max(1f, s * 0.015f))
-                drawLine(dark, vp.screen(Body.at(p, 0.6, 0.9)), vp.screen(Body.at(p, 1.0, 0.0)), max(1f, s * 0.015f))
-                drawCircle(dark, 0.13f * s + edge, vp.screen(Body.at(p, 1.0, 0.0)))
-                drawCircle(HELMET, 0.13f * s, vp.screen(Body.at(p, 1.0, 0.0)))
-            } else {
-                drawLine(shade(suit, 0.7f), vp.screen(Body.at(p, 0.5, 0.0)), vp.screen(Body.at(p, -0.55, 0.0)), 0.3f * s, StrokeCap.Round)
-                drawCircle(dark, 0.14f * s + edge / 2, vp.screen(Body.at(p, 0.62, 0.0)))
-                drawCircle(HELMET, 0.14f * s, vp.screen(Body.at(p, 0.62, 0.0)))
-                labelAt = vp.screen(Body.at(p, 0.0, 0.0))
+            when (st) {
+                Stance.CRW -> {
+                    // Front view: lines run from the pilot's risers up to the canopy.
+                    for (r in listOf(-1.5, -0.75, 0.75, 1.5)) drawLine(dark.copy(alpha = 0.7f), at(0.75, if (r < 0) -0.3 else 0.3), at(2.4, r), thin)
+                    drawPath(shape(Offset.Zero), Brush.linearGradient(listOf(tint(suit, 0.25f), shade(suit, 0.8f)), pts[0], pts[2]))
+                    drawPath(shape(Offset.Zero), dark, style = Stroke(edge))
+                    for (k in 1..6) { val r = -1.6 + 3.2 * k / 7; drawLine(dark.copy(alpha = 0.55f), at(2.85, r), at(2.4, r), thin) }
+                    // The pilot: arms up on the risers, body, legs.
+                    for (r in listOf(-1.0, 1.0)) {
+                        drawLine(dark, at(0.25, 0.16 * r), at(0.75, 0.3 * r), 0.13f * s + edge, StrokeCap.Round)
+                        drawLine(shade(suit, 0.86f), at(0.25, 0.16 * r), at(0.75, 0.3 * r), 0.13f * s, StrokeCap.Round)
+                        drawLine(dark, at(-0.3, 0.12 * r), at(-0.85, 0.2 * r), 0.16f * s + edge, StrokeCap.Round)
+                        drawLine(shade(suit, 0.86f), at(-0.3, 0.12 * r), at(-0.85, 0.2 * r), 0.16f * s, StrokeCap.Round)
+                        drawLine(BOOT, at(-0.85, 0.2 * r), at(-0.97, 0.22 * r), 0.14f * s, StrokeCap.Round)
+                    }
+                    drawLine(dark, at(0.3, 0.0), at(-0.28, 0.0), 0.4f * s + 2 * edge, StrokeCap.Round)
+                    drawLine(suit, at(0.3, 0.0), at(-0.28, 0.0), 0.4f * s, StrokeCap.Round)
+                    drawCircle(shade(HELMET, 0.5f), 0.15f * s + edge / 2, at(0.6, 0.0))
+                    drawCircle(HELMET, 0.15f * s, at(0.6, 0.0))
+                    labelAt = at(0.02, 0.0)
+                    labelSize = 0.24f
+                }
+                Stance.CANOPY_TOP -> {
+                    drawPath(shape(Offset.Zero), Brush.linearGradient(listOf(tint(suit, 0.25f), shade(suit, 0.8f)), pts[0], pts[2]))
+                    drawPath(shape(Offset.Zero), dark, style = Stroke(edge))
+                    for (k in 1..6) { val r = -1.5 + 3.0 * k / 7; drawLine(dark.copy(alpha = 0.55f), at(0.6, r), at(-0.6, r), thin) }
+                    drawLine(dark, at(0.6, -0.9), at(1.0, 0.0), thin)
+                    drawLine(dark, at(0.6, 0.9), at(1.0, 0.0), thin)
+                    drawCircle(dark, 0.13f * s + edge, at(1.0, 0.0))
+                    drawCircle(HELMET, 0.13f * s, at(1.0, 0.0))
+                }
+                else -> {
+                    drawPath(shape(Offset.Zero), Brush.linearGradient(listOf(tint(suit, 0.25f), shade(suit, 0.8f)), pts[0], pts[2]))
+                    drawPath(shape(Offset.Zero), dark, style = Stroke(edge))
+                    drawLine(shade(suit, 0.7f), at(0.5, 0.0), at(-0.55, 0.0), 0.3f * s, StrokeCap.Round)
+                    drawCircle(dark, 0.14f * s + edge / 2, at(0.62, 0.0))
+                    drawCircle(HELMET, 0.14f * s, at(0.62, 0.0))
+                }
             }
         } else {
             val parts = figure(p, st, suit)

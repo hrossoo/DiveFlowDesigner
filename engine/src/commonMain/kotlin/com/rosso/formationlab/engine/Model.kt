@@ -10,7 +10,10 @@ enum class Stance(val title: String) {
     STAND("Head-up (stand)"),
     HEAD_DOWN("Head-down"),
     WINGSUIT("Wingsuit"),
-    CRW("Canopy (CRW)");
+    /** A canopy and its pilot seen from the front, the way canopy formations are drawn. */
+    CRW("Canopy (CRW)"),
+    /** A canopy seen from above, for flying next to wingsuits (XRW). */
+    CANOPY_TOP("Canopy from above");
 
     /** Flying upright or inverted: seen from above as a compact round shape rather than a full body. */
     val vertical get() = this == SIT || this == STAND || this == HEAD_DOWN
@@ -19,14 +22,24 @@ enum class Stance(val title: String) {
 /** How a jump is flown, which decides the body position of jumpers as they are added. */
 @Serializable
 enum class Flying(val title: String) {
-    BELLY("Belly"), HEAD_UP("Head-up"), HEAD_DOWN("Head-down"), MIXED("Mixed");
+    BELLY("Belly"), HEAD_UP("Head-up"), HEAD_DOWN("Head-down"), MIXED("Mixed"),
+    WINGSUIT("Wingsuit flock"), CANOPY("Canopy (CRW)"), XRW("XRW");
 
-    /** Body position of the n-th jumper on the jump, counting from 0. Mixed alternates head-up and head-down. */
+    /** Horizontal flying: wingsuits and canopies travel across the sky and fly slots, not grips. */
+    val horizontal get() = this == WINGSUIT || this == CANOPY || this == XRW
+
+    /**
+     * Body position of the n-th flyer on the jump, counting from 0. Mixed alternates head-up and
+     * head-down. XRW starts with a canopy and adds wingsuits around it.
+     */
     fun stance(n: Int): Stance = when (this) {
         BELLY -> Stance.BELLY
         HEAD_UP -> Stance.SIT
         HEAD_DOWN -> Stance.HEAD_DOWN
         MIXED -> if (n % 2 == 0) Stance.SIT else Stance.HEAD_DOWN
+        WINGSUIT -> Stance.WINGSUIT
+        CANOPY -> Stance.CRW
+        XRW -> if (n % 3 == 0) Stance.CANOPY_TOP else Stance.WINGSUIT
     }
 }
 

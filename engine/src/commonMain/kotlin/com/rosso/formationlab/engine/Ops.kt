@@ -5,8 +5,12 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.tan
 
-enum class Block(val title: String, val fixedCount: Int? = null) {
-    STAR("Star"), DONUT("Donut"), DIAMOND("Diamond", 4), ZIPPER("Zipper"), LINE("Line")
+enum class Block(val title: String, val fixedCount: Int? = null, val horizontal: Boolean = false) {
+    STAR("Star"), DONUT("Donut"), DIAMOND("Diamond", 4), ZIPPER("Zipper"), LINE("Line"),
+
+    // Slot formations for wingsuits and canopies: everyone faces the same way and holds a place.
+    VEE("Vee", horizontal = true), ECHELON("Echelon", horizontal = true), ABREAST("Line abreast", horizontal = true),
+    STACK("Stack", horizontal = true), WEDGE("Wedge", horizontal = true), FLOCK_DIAMOND("Diamond", horizontal = true),
 }
 
 fun snapAngle(deg: Double, step: Double = 15.0): Double = normDeg((deg / step).roundToInt() * step)
@@ -24,7 +28,32 @@ object Ops {
             val p = c + Vec(0.0, -r).rotate(th)
             Pose(0, p.x, p.y, normDeg(th + turn))
         }
+        // Slot spacing for horizontal flying: sideways and front-to-back (top-to-bottom for canopies from the front).
+        val (dx, dy) = when (stance) {
+            Stance.CRW -> 3.4 to 3.3
+            Stance.CANOPY_TOP -> 4.2 to 3.6
+            else -> 2.8 to 2.6
+        }
+        fun slot(col: Double, row: Double) = Pose(0, c.x + col * dx, c.y + row * dy)
+        /** Rows of the given sizes, each centred, from the front (or the top) backward. */
+        fun rows(sizes: List<Int>): List<Pose> {
+            val out = ArrayList<Pose>()
+            val depth = (sizes.size - 1) / 2.0
+            sizes.forEachIndexed { r, size -> for (k in 0 until size) if (out.size < count) out += slot(k - (size - 1) / 2.0, r - depth) }
+            return out
+        }
         return when (block) {
+            Block.VEE -> (0 until count).map { i -> val row = (i + 1) / 2; slot(if (i % 2 == 1) -row.toDouble() else row.toDouble(), row - (count / 2) / 2.0) }
+            Block.ECHELON -> (0 until count).map { slot(it - (count - 1) / 2.0, it - (count - 1) / 2.0) }
+            Block.ABREAST -> (0 until count).map { slot(it - (count - 1) / 2.0, 0.0) }
+            Block.STACK -> (0 until count).map { slot(0.0, it - (count - 1) / 2.0) }
+            Block.WEDGE -> rows(generateSequence(1) { it + 1 }.take(count).toList())
+            Block.FLOCK_DIAMOND -> {
+                // Rows grow to the widest row and shrink again: 4 is 1-2-1, 9 is 1-2-3-2-1.
+                var widest = 1
+                while (widest * widest < count) widest++
+                rows((1..widest).toList() + (widest - 1 downTo 1).toList())
+            }
             Block.STAR -> ring(if (count < 3) handF else handF + handR / tan(PI / count), 180.0)
             Block.DONUT -> ring(max(0.9, count * 0.33), 90.0)
             Block.DIAMOND -> listOf(Vec(0.0, -1.15), Vec(-0.8, 0.0), Vec(0.8, 0.0), Vec(0.0, 1.15))

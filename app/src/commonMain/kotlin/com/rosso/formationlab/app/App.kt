@@ -181,17 +181,28 @@ private fun HomeScreen(store: Store, onOpen: (String) -> Unit, onImport: (String
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Start a jump", style = MaterialTheme.typography.titleLarge)
-                            Text("Pick a base and how the group flies. Jumpers you add later match it.", style = MaterialTheme.typography.bodyMedium)
+                            Text("Pick how many are in the base and how the group flies. Jumpers you add later match it.", style = MaterialTheme.typography.bodyMedium)
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                listOf(4, 6, 10).forEach { n -> FilterChip(baseSize == n, { baseSize = n }, { Text("$n-way base") }) }
+                                listOf(4, 6, 10).forEach { n -> FilterChip(baseSize == n, { baseSize = n }, { Text("$n-way") }) }
                             }
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Flying.entries.forEach { f -> FilterChip(baseFlying == f, { baseFlying = f }, { Text(f.title) }) }
+                                Flying.entries.filter { !it.horizontal }.forEach { f -> FilterChip(baseFlying == f, { baseFlying = f }, { Text(f.title) }) }
+                            }
+                            Text("Or fly it horizontally:", style = MaterialTheme.typography.bodyMedium)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Flying.entries.filter { it.horizontal }.forEach { f -> FilterChip(baseFlying == f, { baseFlying = f }, { Text(f.title) }) }
                             }
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
                                 Button(onClick = {
                                     val name = "$baseSize-way ${baseFlying.title.lowercase()}"
-                                    onOpen(store.create(Ops.addBlock(Jump(name = name, flying = baseFlying), Block.STAR, baseSize, Vec.ZERO, baseFlying).first))
+                                    // A round for grip flying; a vee for a flock; a diamond or wedge for canopies; side by side for XRW.
+                                    val opening = when (baseFlying) {
+                                        Flying.WINGSUIT -> Block.VEE
+                                        Flying.CANOPY -> if (baseSize == 4) Block.FLOCK_DIAMOND else Block.WEDGE
+                                        Flying.XRW -> Block.ABREAST
+                                        else -> Block.STAR
+                                    }
+                                    onOpen(store.create(Ops.addBlock(Jump(name = name, flying = baseFlying), opening, baseSize, Vec.ZERO, baseFlying).first))
                                 }) { Text("Create jump") }
                                 TextButton(onClick = onBuilder) { Text("Draw a dive from a pool") }
                                 TextButton(onClick = pickFile) { Text("Open a jump file (.fplan or .jump)") }
@@ -219,7 +230,8 @@ private fun HomeScreen(store: Store, onOpen: (String) -> Unit, onImport: (String
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
-                            "Build formations" to "Drag jumpers into place or drop in a ready-made star, donut, diamond, zipper or line. Hands turn green when a grip closes. Belly, head-up, head-down, wingsuit and canopy flyers can share one picture.",
+                            "Build formations" to "Drag jumpers into place or drop in a ready-made star, donut, diamond, zipper or line. Hands turn green when a grip closes. Fly it belly, head-up, head-down or mixed.",
+                            "Fly it horizontally" to "Plan wingsuit flocks, canopy formations (CRW) and XRW with slot formations: vee, echelon, line abreast, stack, wedge and diamond.",
                             "Sequence the dive" to "Add points, play the moves between them, and let the puzzler re-slot people so everyone flies the shortest way.",
                             "Load the plane" to "Pick the aircraft, compare door sizes side by side, and seat the load so the right people are by the door.",
                             "Brief and share" to "Present full screen with a clicker, export pictures and a PDF dive manual, and send the jump file to your team.",

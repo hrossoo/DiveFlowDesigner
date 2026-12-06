@@ -17,7 +17,8 @@ are manual: download the newer APK and install it over the old one; your jumps a
 | | |
 |---|---|
 | **Build formations** | Drag jumpers into place, or drop in a ready-made star, donut, diamond, zipper or line. Start from a 4-way, 6-way or 10-way base. |
-| **Body positions** | Belly, head-up (sit or stand), head-down, wingsuit and canopy (CRW) flyers, mixed freely in one picture. |
+| **Body positions** | Belly, head-up (sit or stand), head-down, or mixed head-up and head-down. |
+| **Horizontal flying** | Wingsuit flocks, canopy formations (CRW, drawn from the front) and XRW (canopies with wingsuits). Slot formations: vee, echelon, line abreast, stack, wedge and diamond. |
 | **Grips** | Hands turn green when a grip is closed and amber when the gap can be closed. "Take grips" closes every gap a real arm could reach. |
 | **Snapping** | Two switches in the editor: snap to grid (quarter-metre steps) and snap to grips (a jumper dropped close to a grip lands exactly on it). |
 | **Symmetry** | Build one section and repeat it around the centre in 2 to 10 parts, mirrored if you like. |

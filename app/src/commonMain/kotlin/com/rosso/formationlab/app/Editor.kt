@@ -335,7 +335,7 @@ fun EditorScreen(
 
     when (dialog) {
         Dlg.BLOCK -> {
-            var block by remember { mutableStateOf(Block.STAR) }
+            var block by remember { mutableStateOf(if (jump.flying.horizontal) Block.VEE else Block.STAR) }
             var n by remember { mutableStateOf(4f) }
             var flying by remember { mutableStateOf(jump.flying) }
             FormDialog("Add group", "Add", { dialog = null }, {
@@ -344,7 +344,7 @@ fun EditorScreen(
                 state.apply(j); state.selection = ids.toSet()
             }) {
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    Block.entries.forEach { b -> FilterChip(block == b, { block = b }, { Text(b.title) }, Modifier.padding(end = 6.dp)) }
+                    Block.entries.filter { it.horizontal == flying.horizontal }.forEach { b -> FilterChip(block == b, { block = b }, { Text(b.title) }, Modifier.padding(end = 6.dp)) }
                 }
                 if (block.fixedCount == null) {
                     Text("Jumpers: ${n.roundToInt()}")
@@ -352,7 +352,13 @@ fun EditorScreen(
                 } else Text("Jumpers: ${block.fixedCount}")
                 Text("Body position", style = MaterialTheme.typography.labelMedium)
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
-                    Flying.entries.forEach { f -> FilterChip(flying == f, { flying = f }, { Text(f.title) }, Modifier.padding(end = 6.dp)) }
+                    Flying.entries.forEach { f ->
+                        FilterChip(flying == f, {
+                            flying = f
+                            // Keep the chosen group valid for this kind of flying.
+                            if (block.horizontal != f.horizontal) block = if (f.horizontal) Block.VEE else Block.STAR
+                        }, { Text(f.title) }, Modifier.padding(end = 6.dp))
+                    }
                 }
             }
         }
