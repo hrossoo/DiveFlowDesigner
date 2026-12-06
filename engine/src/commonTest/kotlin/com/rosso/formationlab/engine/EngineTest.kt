@@ -387,6 +387,14 @@ class EngineTest {
                 assertTrue((Body.pos(a) - Body.pos(b)).len() > 0.5, "${item.code} ${item.name}: jumpers ${a.slotId} and ${b.slotId} overlap")
             }
         }
+        val eight = Pools.find(Pools.USPA, "8-way FS", "Open")!!.pool.items.filter { it.pictures.isNotEmpty() }
+        assertEquals(16, eight.count { !it.isBlock })
+        for (item in eight) for (pic in item.pictures) {
+            assertEquals(8, pic.size, item.name)
+            for (a in pic) for (b in pic) if (a.slotId < b.slotId) {
+                assertTrue((Body.pos(a) - Body.pos(b)).len() > 0.5, "8-way ${item.code} ${item.name}: jumpers ${a.slotId} and ${b.slotId} overlap")
+            }
+        }
         // A drawn round uses the pictures and still has one point per formation.
         val round = listOf(drawn.first { it.code == "M" }, drawn.first { it.code == "A" })
         val jump = Pools.build(open, round, "x")

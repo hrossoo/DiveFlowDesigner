@@ -80,6 +80,10 @@ object Pools {
         "Caterpillar", "Stairstep", "Hourglass", "Hope Diamond", "Rubik", "Diamond Flake", "Arrowhead", "Iroquois",
         "Springbok", "Double Meekers", "Open Facing Diamond", "Double Spiders", "Zipper Flake", "Compressed Accordion", "Venus", "Compass",
     )
+    private val fs8All = (fs8Blocks + fs8Randoms).map { it.copy(pictures = PoolPictures.fs8(it.code)) }
+    private val fs8BlocksDrawn = fs8All.filter { it.isBlock }
+    private val fs8RandomsDrawn = fs8All.filter { !it.isBlock }
+
     private val fs16Blocks = blocks(
         "Twin Zips", "Stereo Bipole", "Quadra Diamonds/Sidebody Diamonds", "Snowflake/In-Out", "Nairobi", "Lines and Loops/Loops and Lines",
         "Stairstep Arrowhead", "Macho Nacho", "Rose/Donut Flake", "Tumbleweeds", "Ask/Jack", "Hip/Hop",
@@ -122,9 +126,9 @@ object Pools {
         cls(USPA, FS4, "Advanced", 4, Flying.BELLY, fs4BlocksDrawn + fs4RandomsDrawn, 5, 10),
         cls(USPA, FS4, "Intermediate", 4, Flying.BELLY, fs4BlocksDrawn.only("1,2,4,6,7,8,9,11,13,14,15,18,19,20,21,22") + fs4RandomsDrawn, 4, 10),
         cls(USPA, FS4, "Beginner", 4, Flying.BELLY, fs4BlocksDrawn.only("1,2,4,6,7,9,13,21") + fs4RandomsDrawn, 3, 10),
-        cls(USPA, FS8, "Open", 8, Flying.BELLY, fs8Blocks + fs8Randoms, 5, 10),
-        cls(USPA, FS8, "Advanced", 8, Flying.BELLY, fs8Blocks + fs8Randoms, 5, 10),
-        cls(USPA, FS8, "Intermediate", 8, Flying.BELLY, fs8Blocks.only("1,3,4,5,6,7,8,10,13,14,16,17,18,19,21") + fs8Randoms, 4, 10),
+        cls(USPA, FS8, "Open", 8, Flying.BELLY, fs8BlocksDrawn + fs8RandomsDrawn, 5, 10),
+        cls(USPA, FS8, "Advanced", 8, Flying.BELLY, fs8BlocksDrawn + fs8RandomsDrawn, 5, 10),
+        cls(USPA, FS8, "Intermediate", 8, Flying.BELLY, fs8BlocksDrawn.only("1,3,4,5,6,7,8,10,13,14,16,17,18,19,21") + fs8RandomsDrawn, 4, 10),
         cls(USPA, "10-way FS", "", 10, Flying.BELLY, fs10.filter { it.name != "Star" }, 1, 6, "One formation a round. The Star is always the last scheduled round.", fs10.first { it.name == "Star" }),
         cls(USPA, "16-way FS", "", 16, Flying.BELLY, fs16Blocks + fs16Randoms, 3, 6),
         cls(USPA, VFS, "Open", 4, Flying.MIXED, vfsBlocks + vfsRandoms, 5, 10),
@@ -135,7 +139,7 @@ object Pools {
         cls(USPA, MFS, "Intermediate", 2, Flying.MIXED, mfsBlocks.only("5,6,7,8,10,17,20,22") + mfsRandoms.only("D,G,H,J,K,L,M,Q"), 3, 6),
         // The international Open classes use the same pools as USPA Open.
         cls(FAI, FS4, "Open", 4, Flying.BELLY, fs4BlocksDrawn + fs4RandomsDrawn, 5, 10, "Same pool as USPA Open."),
-        cls(FAI, FS8, "Open", 8, Flying.BELLY, fs8Blocks + fs8Randoms, 5, 10, "Same pool as USPA Open."),
+        cls(FAI, FS8, "Open", 8, Flying.BELLY, fs8BlocksDrawn + fs8RandomsDrawn, 5, 10, "Same pool as USPA Open."),
         cls(FAI, VFS, "Open", 4, Flying.MIXED, vfsBlocks + vfsRandoms, 5, 10, "Same pool as USPA Open."),
     )
 
