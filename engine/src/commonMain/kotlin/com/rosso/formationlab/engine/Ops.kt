@@ -16,6 +16,9 @@ enum class Block(val title: String, val fixedCount: Int? = null, val horizontal:
 fun snapAngle(deg: Double, step: Double = 15.0): Double = normDeg((deg / step).roundToInt() * step)
 
 object Ops {
+    /** Half the distance between a head-up and a head-down flyer on the same level, so each head is level with the other's chest. */
+    const val HEAD_AT_CHEST = 0.49
+
     /** Layouts for the ready-made groups, centred on [c], sized so neutral arms of that body position meet. */
     fun blockPoses(block: Block, n: Int, c: Vec = Vec.ZERO, stance: Stance = Stance.BELLY): List<Pose> {
         val count = block.fixedCount ?: n
@@ -140,7 +143,14 @@ object Ops {
                 Stance.BACK -> 270.0
                 else -> 90.0
             }
-            Pose(p.slotId, p.x, -p.z, turn, stance = Stance.FULL)
+            // Head-up and head-down flyers on the same level fly with their heads at each other's
+            // chest, not waist to waist: the head-down flyer sits higher and the head-up one lower.
+            val drop = when (own) {
+                Stance.SIT, Stance.STAND -> HEAD_AT_CHEST
+                Stance.HEAD_DOWN -> -HEAD_AT_CHEST
+                else -> 0.0
+            }
+            Pose(p.slotId, p.x, -p.z + drop, turn, stance = Stance.FULL)
         },
     ))
 

@@ -629,8 +629,15 @@ class EngineTest {
         assertEquals(before.y, after.y, 1e-9)
         val side = Ops.sideView(lifted, lifted.points[0])
         assertEquals(View.SIDE, side.view)
-        assertEquals(-2.0, side.pose(ids[0])!!.y, 1e-9)
-        assertEquals(0.0, side.pose(ids[1])!!.y, 1e-9)
+        // The first flyer is head-up and was lifted 2 m; the second is head-down on the base level.
+        // On one level a head-down flyer is drawn higher than a head-up one, so heads sit at chest height.
+        assertEquals(-2.0 + Ops.HEAD_AT_CHEST, side.pose(ids[0])!!.y, 1e-9)
+        assertEquals(-Ops.HEAD_AT_CHEST, side.pose(ids[1])!!.y, 1e-9)
+        val level = Ops.sideView(jump, jump.points[0])
+        val up = level.pose(ids[0])!!; val down = level.pose(ids[1])!!
+        // Head of each is level with the chest (between shoulders and waist) of the other.
+        assertTrue(Body.head(up, Stance.FULL).y in Body.pos(down).y..Body.shoulder(down, Stance.FULL, true).y, "head-up head at head-down chest")
+        assertTrue(Body.head(down, Stance.FULL).y in Body.shoulder(up, Stance.FULL, true).y..Body.pos(up).y, "head-down head at head-up chest")
         // Mixed alternates head-up and head-down: upright, then upside down.
         assertEquals(0.0, side.pose(ids[0])!!.heading, 1e-9)
         assertEquals(180.0, side.pose(ids[1])!!.heading, 1e-9)
