@@ -53,6 +53,7 @@ object JumpLink {
         }
         w.uint(jump.flying.ordinal)
         jump.aircraft.forEach { w.uint(it.floaters) }
+        jump.points.forEach { pt -> pt.poses.forEach { w.optional(it.stance?.ordinal) } }
         return base64(w.bytes.toByteArray())
     }
 
@@ -77,7 +78,9 @@ object JumpLink {
         val flying = if (r.at < r.data.size) Flying.entries[r.uint()] else Flying.BELLY
         // Also added later: floaters per plane.
         val planes = aircraft.map { a -> if (r.at < r.data.size) a.copy(floaters = r.uint()) else a }
-        return Jump(name = name, slots = slots, points = points, roster = roster, aircraft = planes, tunnelFt = tunnel, load = load, flying = flying)
+        // Also added later: body positions that apply to one point only.
+        val posed = points.map { pt -> pt.copy(poses = pt.poses.map { p -> if (r.at < r.data.size) p.copy(stance = r.optional()?.let { Stance.entries[it] }) else p }) }
+        return Jump(name = name, slots = slots, points = posed, roster = roster, aircraft = planes, tunnelFt = tunnel, load = load, flying = flying)
     }
 
     private fun base64(data: ByteArray): String = buildString {

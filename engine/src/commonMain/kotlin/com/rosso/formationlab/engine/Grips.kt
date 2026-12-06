@@ -7,7 +7,8 @@ data class HandReport(val slotId: Int, val left: Boolean, val state: HandState, 
 object Grips {
     /** Places on [b] that another jumper's hand can hold. */
     fun holds(b: Pose, s: Stance): List<Vec> {
-        val legs = Body.legs(b, s)
+        // Legs, plus the feet of a head-down flyer, which are up where a hand can take them.
+        val legs = Body.legs(b, s) + if (s == Stance.HEAD_DOWN) Body.feetUp(b) else emptyList()
         if (!Body.hasArms(s)) return legs
         return legs + listOf(Body.shoulder(b, s, true), Body.shoulder(b, s, false), Body.hand(b, s, true), Body.hand(b, s, false))
     }
@@ -21,7 +22,7 @@ object Grips {
         val out = ArrayList<Vec>()
         for (b in point.poses) {
             if (b.slotId == a.slotId) continue
-            val sb = jump.stanceOf(b.slotId)
+            val sb = jump.stanceOf(b)
             out += Body.legs(b, sb)
             if (Body.hasArms(sb)) {
                 for (side in listOf(true, false)) {
@@ -38,7 +39,7 @@ object Grips {
     /** Moves each hand of the given slots (all slots if null) onto the nearest grip it can reach. */
     fun autoGrip(jump: Jump, point: Point, ids: Set<Int>? = null): Point = point.copy(
         poses = point.poses.map { a ->
-            val s = jump.stanceOf(a.slotId)
+            val s = jump.stanceOf(a)
             if ((ids != null && a.slotId !in ids) || !Body.hasArms(s)) return@map a
             var p = a
             for (left in listOf(true, false)) {
@@ -56,12 +57,12 @@ object Grips {
     fun report(jump: Jump, point: Point): List<HandReport> {
         val out = ArrayList<HandReport>()
         for (a in point.poses) {
-            val s = jump.stanceOf(a.slotId)
+            val s = jump.stanceOf(a)
             if (!Body.hasArms(s)) continue
             for (left in listOf(true, false)) {
                 val hand = Body.hand(a, s, left)
                 val gripped = point.poses.any { b ->
-                    b.slotId != a.slotId && holds(b, jump.stanceOf(b.slotId)).any { (it - hand).len() <= Body.GRIP_TOL }
+                    b.slotId != a.slotId && holds(b, jump.stanceOf(b)).any { (it - hand).len() <= Body.GRIP_TOL }
                 }
                 val state = when {
                     gripped -> HandState.GRIPPED

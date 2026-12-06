@@ -387,8 +387,12 @@ fun EditorScreen(
             }
         }
         Dlg.STANCE -> PickDialog("Body position", { dialog = null }) { close ->
+            var onlyHere by remember { mutableStateOf(false) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(onlyHere, { onlyHere = it }); Text("  Only in this point")
+            }
             Stance.entries.forEach { s ->
-                TextButton(onClick = { state.apply(Ops.editSlots(jump, sel) { it.copy(stance = s) }); close() }) { Text(s.title) }
+                TextButton(onClick = { state.apply(Ops.setStance(jump, if (onlyHere) state.pointIndex else null, sel, s)); close() }) { Text(s.title) }
             }
             Text("New jumpers on this jump are added as: ${jump.flying.title}", style = MaterialTheme.typography.bodySmall)
         }

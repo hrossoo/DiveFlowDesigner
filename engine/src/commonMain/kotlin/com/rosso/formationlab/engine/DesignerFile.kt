@@ -40,7 +40,7 @@ object DesignerFile {
     // Body position names. "headDown" and "sit" have been seen in real files; the rest are best guesses.
     private val stanceNames = listOf(
         Stance.HEAD_DOWN to "headDown", Stance.BELLY to "belly", Stance.SIT to "sit", Stance.STAND to "stand",
-        Stance.WINGSUIT to "wingsuit", Stance.CRW to "crw", Stance.CANOPY_TOP to "crw",
+        Stance.WINGSUIT to "wingsuit", Stance.CRW to "crw", Stance.CANOPY_TOP to "crw", Stance.BACK to "back",
     )
     val CONFIRMED_STANCES = setOf(Stance.HEAD_DOWN, Stance.SIT)
 
@@ -48,7 +48,8 @@ object DesignerFile {
         val n = name.lowercase()
         return when {
             "down" in n -> Stance.HEAD_DOWN
-            "belly" in n || "flat" in n || "back" in n -> Stance.BELLY
+            "back" in n -> Stance.BACK
+            "belly" in n || "flat" in n -> Stance.BELLY
             "stand" in n -> Stance.STAND
             "sit" in n || "up" in n -> Stance.SIT
             "wing" in n -> Stance.WINGSUIT
@@ -113,7 +114,6 @@ object DesignerFile {
         }
         if (unknown.isNotEmpty()) notes += "Body positions not recognised and shown as belly: ${unknown.joinToString(", ")}"
 
-        var changes = false
         var slotNotes = false
         val ourPoints = points.map { p ->
             val o = p.obj() ?: JsonObject(emptyMap())
@@ -124,12 +124,15 @@ object DesignerFile {
                 slots.mapIndexed { i, s ->
                     val so = ps.getOrNull(i).obj()
                     val origin = so?.get("origin").arr()
-                    so?.get("stance").text()?.let { n -> if (stanceOf(n) != null && stanceOf(n) != s.stance) changes = true }
-                    Pose(s.id, (origin.getOrNull(0).number() ?: 0.0) / UNITS_PER_METRE, (origin.getOrNull(1).number() ?: 0.0) / UNITS_PER_METRE, normDeg(so?.get("angleDeg").number() ?: 0.0))
+                    // A jumper whose body position differs in this point keeps that difference.
+                    val here = so?.get("stance").text()?.let { n -> stanceOf(n) }?.takeIf { it != s.stance }
+                    Pose(
+                        s.id, (origin.getOrNull(0).number() ?: 0.0) / UNITS_PER_METRE, (origin.getOrNull(1).number() ?: 0.0) / UNITS_PER_METRE,
+                        normDeg(so?.get("angleDeg").number() ?: 0.0), stance = here,
+                    )
                 },
             )
         }
-        if (changes) notes += "Some jumpers change body position between points; each keeps the position from the first point"
         if (slotNotes) notes += "Notes written on individual slots are not shown"
 
         // Seats: keep each plane's seat numbers unique.
@@ -195,7 +198,7 @@ object DesignerFile {
                                 add(buildJsonObject {
                                     put("angleDeg", ((p.heading % 360) + 360) % 360)
                                     put("origin", buildJsonArray { add(JsonPrimitive(p.x * UNITS_PER_METRE)); add(JsonPrimitive(p.y * UNITS_PER_METRE)) })
-                                    put("stance", stanceNames.first { it.first == s.stance }.second)
+                                    put("stance", stanceNames.first { it.first == jump.stanceOf(p) }.second)
                                     put("info", JsonNull)
                                 })
                             }
@@ -208,5 +211,5 @@ object DesignerFile {
     }
 
     /** Body positions in the jump whose file names are guesses, so the other app may not accept them. */
-    fun unconfirmed(jump: Jump): Set<Stance> = jump.slots.map { it.stance }.toSet() - CONFIRMED_STANCES
+    fun unconfirmed(jump: Jump): Set<Stance> = (jump.slots.map { it.stance } + jump.points.flatMap { pt -> pt.poses.mapNotNull { it.stance } }).toSet() - CONFIRMED_STANCES
 }

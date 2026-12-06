@@ -441,7 +441,10 @@ class EngineTest {
         assertEquals(0.05, p.x, 1e-9); assertEquals(1.0, p.y, 1e-9); assertEquals(-0.4, p.heading, 1e-9)
         assertEquals(-2.0, j.points[0].pose(3)!!.y, 1e-9)
         assertEquals("Inter", j.points[1].name); assertNull(j.tunnelFt)
-        assertTrue(got.notes.any { "somethingNew" in it }); assertTrue(got.notes.any { "change body position" in it })
+        assertTrue(got.notes.any { "somethingNew" in it })
+        // Jumper 2 is head-down in the first point and belly in the second: the second point remembers that.
+        assertNull(j.points[0].pose(2)!!.stance); assertEquals(Stance.BELLY, j.points[1].pose(2)!!.stance)
+        assertEquals(Stance.BELLY, j.stanceOf(j.points[1].pose(2)!!)); assertEquals(Stance.HEAD_DOWN, j.stanceOf(j.points[0].pose(2)!!))
         assertTrue(runCatching { DesignerFile.decode("""{"docVersion":2,"jumpers":[],"points":[]}""") }.isFailure)
     }
 
@@ -501,5 +504,40 @@ class EngineTest {
         assertEquals(x.slots.map { it.stance }, JumpLink.decode(JumpLink.encode(x)).slots.map { it.stance })
         assertEquals(Flying.XRW, JumpLink.decode(JumpLink.encode(x)).flying)
         assertEquals(x, JumpFile.decode(JumpFile.encode(x)))
+    }
+
+    @Test
+    fun bodyPositionsCanChangeFromPointToPoint() {
+        var j = Ops.addPoint(Ops.addBlock(Jump(flying = Flying.MIXED), Block.STAR, 2, Vec.ZERO, Flying.MIXED).first, 0)
+        assertEquals(listOf(Stance.SIT, Stance.HEAD_DOWN), j.slots.map { it.stance })
+        // In the second point only, jumper 1 goes onto their back.
+        j = Ops.setStance(j, 1, setOf(1), Stance.BACK)
+        assertEquals(Stance.SIT, j.stanceOf(j.points[0].pose(1)!!)); assertEquals(Stance.BACK, j.stanceOf(j.points[1].pose(1)!!))
+        assertEquals(Stance.SIT, j.slot(1)!!.stance)
+        // Half-way through the move they are still upright; past half-way they are on their back.
+        assertNull(Ops.interpolate(j.points[0], j.points[1], 0.4).pose(1)!!.stance)
+        assertEquals(Stance.BACK, Ops.interpolate(j.points[0], j.points[1], 0.6).pose(1)!!.stance)
+        // It survives our own file, a link and a Skydive Designer file.
+        assertEquals(j, JumpFile.decode(JumpFile.encode(j)))
+        assertEquals(Stance.BACK, JumpLink.decode(JumpLink.encode(j)).points[1].pose(1)!!.stance)
+        assertEquals(Stance.BACK, DesignerFile.decode(DesignerFile.encode(j)).jump.let { it.stanceOf(it.points[1].pose(1)!!) })
+        // Setting a position for the whole jump clears the one-point exceptions.
+        val all = Ops.setStance(j, null, setOf(1), Stance.HEAD_DOWN)
+        assertEquals(Stance.HEAD_DOWN, all.slot(1)!!.stance); assertTrue(all.points.all { it.pose(1)!!.stance == null })
+        // Setting the usual position in one point is not stored as an exception.
+        assertNull(Ops.setStance(j, 0, setOf(1), Stance.SIT).points[0].pose(1)!!.stance)
+    }
+
+    @Test
+    fun theSolverHandlesMixedBodyPositionsAndFootGrips() {
+        // Two head-up flyers hand to hand, and a third taking a foot of a head-down flyer.
+        val r = Shapes.solve("0,0,90,u 100,0,-90,u 100,120,0,d 30,150,45,u", "1h2 4f3", 60.0)
+        assertTrue(r.problems.isEmpty(), r.problems.toString())
+        assertEquals(listOf<Stance?>(Stance.SIT, Stance.SIT, Stance.HEAD_DOWN, Stance.SIT), r.poses.map { it.stance })
+        val (j, _) = Ops.addPoses(Jump(), r.poses.map { it.copy(stance = null) }, stances = r.poses.map { it.stance!! })
+        val report = Grips.report(j, j.points[0])
+        assertEquals(3, report.count { it.state == HandState.GRIPPED }) // both hands of the pair, and the hand on the foot
+        // Without a letter the picture leaves the body position alone.
+        assertTrue(Shapes.solve("0,0,0 100,0,0", "1h2").poses.all { it.stance == null })
     }
 }

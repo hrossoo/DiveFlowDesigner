@@ -54,10 +54,13 @@ object Body {
     const val GRID = 0.25
     const val HIT_RADIUS = 0.6
 
-    fun hasArms(s: Stance) = s == Stance.BELLY || s.vertical
+    /** Belly or back: lying flat, seen full length from above. */
+    fun flat(s: Stance) = s == Stance.BELLY || s == Stance.BACK
 
-    private fun shoulderF(s: Stance) = if (s == Stance.BELLY) 0.45 else 0.0
-    private fun shoulderR(s: Stance) = if (s == Stance.BELLY) 0.25 else 0.22
+    fun hasArms(s: Stance) = flat(s) || s.vertical
+
+    private fun shoulderF(s: Stance) = if (flat(s)) 0.45 else 0.0
+    private fun shoulderR(s: Stance) = if (flat(s)) 0.25 else 0.22
 
     fun pos(p: Pose) = Vec(p.x, p.y)
     fun fwd(p: Pose): Vec = Vec(0.0, -1.0).rotate(p.heading)
@@ -76,14 +79,21 @@ object Body {
         return shoulder(p, s, left) + (fwd(p) * cos(a) + outward * sin(a)) * (ARM * scale)
     }
 
-    fun head(p: Pose, s: Stance): Vec = at(p, if (s == Stance.BELLY) 0.72 else 0.0, 0.0)
+    fun head(p: Pose, s: Stance): Vec = at(p, if (flat(s)) 0.72 else 0.0, 0.0)
+
+    /** What a foot grip takes hold of: the feet of a head-down flyer, the ankles of a flat one, the knees of a sit flyer. */
+    fun feet(p: Pose, s: Stance): List<Vec> = when {
+        s == Stance.HEAD_DOWN -> feetUp(p)
+        flat(s) -> legs(p, s).let { listOf(it[1], it[3]) }
+        else -> legs(p, s)
+    }
 
     /** Feet of a head-down flyer, which are what you see from above. Left first. */
     fun feetUp(p: Pose): List<Vec> = listOf(at(p, 0.1, -0.13), at(p, 0.1, 0.13))
 
     /** Knee then ankle for each leg, left first. Empty for stances with no legs to grip. */
     fun legs(p: Pose, s: Stance): List<Vec> = when (s) {
-        Stance.BELLY -> listOf(at(p, -0.45, -0.25), at(p, -0.9, -0.3), at(p, -0.45, 0.25), at(p, -0.9, 0.3))
+        Stance.BELLY, Stance.BACK -> listOf(at(p, -0.45, -0.25), at(p, -0.9, -0.3), at(p, -0.45, 0.25), at(p, -0.9, 0.3))
         Stance.SIT -> listOf(at(p, 0.4, -0.18), at(p, 0.4, 0.18))
         else -> emptyList()
     }

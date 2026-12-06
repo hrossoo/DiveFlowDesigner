@@ -7,8 +7,11 @@ package com.rosso.formationlab.engine
  * A description has two parts:
  *  - rough: one "x,y,heading" per jumper, read off a reference diagram in any consistent unit
  *    (x to the right, y down, heading in degrees clockwise from "up"). It only needs to be close.
- *  - grips: who holds whom, e.g. "1h2 3l1 4a3": jumper 1 hand-to-hand with 2, jumper 3 takes a leg
- *    of 1, jumper 4 takes an arm of 3. Repeat a grip ("1h2 1h2") when both hands are used.
+ *    A fourth field sets the body position for that jumper in this picture: b belly, k back,
+ *    u head-up (sit), s stand, d head-down. Example: "120,80,90,d".
+ *  - grips: who holds whom, e.g. "1h2 3l1 4a3 2f4": jumper 1 hand-to-hand with 2, jumper 3 takes a
+ *    leg of 1, jumper 4 takes an arm of 3, jumper 2 takes a foot of 4. Repeat a grip ("1h2 1h2")
+ *    when both hands are used.
  *
  * The solver picks the nearest free hand for each grip, slides the jumpers just enough for every
  * grip to be within reach, then sets the arms so the hands land exactly on what they hold.
@@ -18,18 +21,21 @@ object Shapes {
 
     private class Grip(val i: Int, val left: Boolean, val kind: Char, val j: Int, val jLeft: Boolean, val leg: Int)
 
-    fun solve(rough: String, grips: String, unitsPerMetre: Double = 60.0, stance: Stance = Stance.BELLY): Result {
-        val start = rough.trim().split(Regex("\\s+")).mapIndexed { n, t ->
-            val (x, y, h) = t.split(',').map { it.toDouble() }
-            Pose(n + 1, x / unitsPerMetre, y / unitsPerMetre, normDeg(h))
-        }
+    private val letters = mapOf('b' to Stance.BELLY, 'k' to Stance.BACK, 'u' to Stance.SIT, 's' to Stance.STAND, 'd' to Stance.HEAD_DOWN)
+
+    fun solve(rough: String, grips: String, unitsPerMetre: Double = 60.0, default: Stance = Stance.BELLY): Result {
+        val tokens = rough.trim().split(Regex("\\s+")).map { it.split(',') }
+        // Body position of each jumper in this picture; set on the pose only where the description names one.
+        val named = tokens.map { t -> t.getOrNull(3)?.firstOrNull()?.let { letters[it] } }
+        val stances = named.map { it ?: default }
+        val start = tokens.mapIndexed { n, t -> Pose(n + 1, t[0].toDouble() / unitsPerMetre, t[1].toDouble() / unitsPerMetre, normDeg(t[2].toDouble()), stance = named[n]) }
         val poses = start.toMutableList()
         val problems = ArrayList<String>()
 
         // Decide which hand (and which leg or arm) each grip uses: the nearest free one.
         val used = HashSet<Pair<Int, Boolean>>()
         val resolved = grips.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.mapNotNull { g ->
-            val m = Regex("^(\\d+)([hla])(\\d+)$").matchEntire(g) ?: run { problems += "cannot read grip \"$g\""; return@mapNotNull null }
+            val m = Regex("^(\\d+)([hlaf])(\\d+)$").matchEntire(g) ?: run { problems += "cannot read grip \"$g\""; return@mapNotNull null }
             val i = m.groupValues[1].toInt() - 1; val kind = m.groupValues[2][0]; val j = m.groupValues[3].toInt() - 1
             if (i !in poses.indices || j !in poses.indices || i == j) { problems += "grip \"$g\" names a jumper that is not there"; return@mapNotNull null }
             val a = poses[i]; val b = poses[j]
@@ -37,16 +43,16 @@ object Shapes {
             var bestD = Double.MAX_VALUE
             for (left in listOf(true, false)) {
                 if ((i to left) in used) continue
-                val hand = Body.hand(a, stance, left)
+                val hand = Body.hand(a, stances[i], left)
                 when (kind) {
                     'h' -> for (jl in listOf(true, false)) {
                         if ((j to jl) in used) continue
-                        val d = (Body.hand(b, stance, jl) - hand).len()
+                        val d = (Body.hand(b, stances[j], jl) - hand).len()
                         if (d < bestD) { bestD = d; best = Grip(i, left, kind, j, jl, 0) }
                     }
-                    'l' -> Body.legs(b, stance).forEachIndexed { k, p -> val d = (p - hand).len(); if (d < bestD) { bestD = d; best = Grip(i, left, kind, j, false, k) } }
+                    'l', 'f' -> (if (kind == 'l') Body.legs(b, stances[j]) else Body.feet(b, stances[j])).forEachIndexed { k, p -> val d = (p - hand).len(); if (d < bestD) { bestD = d; best = Grip(i, left, kind, j, false, k) } }
                     else -> for (jl in listOf(true, false)) {
-                        val d = (Body.shoulder(b, stance, jl) - hand).len()
+                        val d = (Body.shoulder(b, stances[j], jl) - hand).len()
                         if (d < bestD) { bestD = d; best = Grip(i, left, kind, j, jl, 0) }
                     }
                 }
@@ -56,8 +62,10 @@ object Shapes {
 
         /** What the hand goes to. A leg grip takes whichever knee or ankle is nearest to the gripping shoulder right now. */
         fun target(g: Grip, on: Pose): Vec = when (g.kind) {
-            'l' -> Body.shoulder(poses[g.i], stance, g.left).let { from -> Body.legs(on, stance).minByOrNull { (it - from).len() }!! }
-            else -> Body.shoulder(on, stance, g.jLeft) // for a hand grip this is the other shoulder; the hands meet half-way
+            'l', 'f' -> Body.shoulder(poses[g.i], stances[g.i], g.left).let { from ->
+                (if (g.kind == 'l') Body.legs(on, stances[g.j]) else Body.feet(on, stances[g.j])).minByOrNull { (it - from).len() } ?: Body.pos(on)
+            }
+            else -> Body.shoulder(on, stances[g.j], g.jLeft) // for a hand grip this is the other shoulder; the hands meet half-way
         }
 
         // Slide the jumpers only as far as needed for each grip to be within a real arm's reach:
@@ -67,7 +75,7 @@ object Shapes {
         repeat(500) {
             for (g in resolved) {
                 val a = poses[g.i]; val b = poses[g.j]
-                val d = target(g, b) - Body.shoulder(a, stance, g.left)
+                val d = target(g, b) - Body.shoulder(a, stances[g.i], g.left)
                 val len = d.len()
                 if (len < 1e-9) continue
                 val (lo, hi) = if (g.kind == 'h') 2 * near to 2 * far else near to far
@@ -86,13 +94,13 @@ object Shapes {
             val a = poses[g.i]; val b = poses[g.j]
             val name = "${g.i + 1}${g.kind}${g.j + 1}"
             if (g.kind == 'h') {
-                val mid = (Body.shoulder(a, stance, g.left) + Body.shoulder(b, stance, g.jLeft)) * 0.5
-                val ra = Body.reach(a, stance, g.left, mid); val rb = Body.reach(b, stance, g.jLeft, mid)
+                val mid = (Body.shoulder(a, stances[g.i], g.left) + Body.shoulder(b, stances[g.j], g.jLeft)) * 0.5
+                val ra = Body.reach(a, stances[g.i], g.left, mid); val rb = Body.reach(b, stances[g.j], g.jLeft, mid)
                 if (!ra.ok || !rb.ok) problems += "grip $name is out of reach"
                 poses[g.i] = Body.withHand(poses[g.i], g.left, ra)
                 poses[g.j] = Body.withHand(poses[g.j], g.jLeft, rb)
             } else {
-                val r = Body.reach(a, stance, g.left, target(g, b))
+                val r = Body.reach(a, stances[g.i], g.left, target(g, b))
                 if (!r.ok) problems += "grip $name is out of reach"
                 poses[g.i] = Body.withHand(poses[g.i], g.left, r)
             }

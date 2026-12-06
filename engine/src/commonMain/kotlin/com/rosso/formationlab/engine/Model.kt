@@ -13,7 +13,9 @@ enum class Stance(val title: String) {
     /** A canopy and its pilot seen from the front, the way canopy formations are drawn. */
     CRW("Canopy (CRW)"),
     /** A canopy seen from above, for flying next to wingsuits (XRW). */
-    CANOPY_TOP("Canopy from above");
+    CANOPY_TOP("Canopy from above"),
+    /** Flying on the back, belly to the sky. */
+    BACK("Back");
 
     /** Flying upright or inverted: seen from above as a compact round shape rather than a full body. */
     val vertical get() = this == SIT || this == STAND || this == HEAD_DOWN
@@ -69,6 +71,8 @@ data class Pose(
     val rightArm: Double = 1.0,
     val leftAngle: Double = 45.0,
     val rightAngle: Double = 45.0,
+    /** Body position in this point only, when it differs from the slot's usual one (as in VFS and MFS). */
+    val stance: Stance? = null,
 )
 
 @Serializable
@@ -117,6 +121,9 @@ data class Jump(
 ) {
     fun slot(id: Int): Slot? = slots.firstOrNull { it.id == id }
     fun stanceOf(id: Int): Stance = slot(id)?.stance ?: Stance.BELLY
+
+    /** How the jumper is flying in one particular point. */
+    fun stanceOf(pose: Pose): Stance = pose.stance ?: stanceOf(pose.slotId)
     fun person(id: Int?): Person? = roster.firstOrNull { it.id == id }
 
     /** Short text drawn on the jumper: the slot number. */

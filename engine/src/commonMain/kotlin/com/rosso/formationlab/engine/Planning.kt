@@ -12,7 +12,7 @@ object Space {
 
     /** Smallest circle (to a close approximation) around every jumper in the point. */
     fun enclosing(jump: Jump, point: Point): Circle {
-        val pts = point.poses.flatMap { Body.extent(it, jump.stanceOf(it.slotId)) }
+        val pts = point.poses.flatMap { Body.extent(it, jump.stanceOf(it)) }
         if (pts.isEmpty()) return Circle(Vec.ZERO, 0.0)
         var c = Vec(pts.sumOf { it.x } / pts.size, pts.sumOf { it.y } / pts.size)
         for (i in 1..400) {
@@ -25,7 +25,7 @@ object Space {
     /** Fits if everyone is inside a tunnel of this diameter centred on the origin. */
     fun fitsTunnel(jump: Jump, point: Point, diameterFt: Double): Boolean {
         val r = diameterFt * FT / 2
-        return point.poses.all { p -> Body.extent(p, jump.stanceOf(p.slotId)).all { it.len() <= r } }
+        return point.poses.all { p -> Body.extent(p, jump.stanceOf(p)).all { it.len() <= r } }
     }
 }
 
@@ -48,7 +48,7 @@ object Puzzler {
             val cost = Array(prev.size) { a ->
                 DoubleArray(next.size) { b ->
                     val d = (Body.pos(prev[a]) - Body.pos(next[b])).len()
-                    d * d + if (jump.stanceOf(prev[a].slotId) != jump.stanceOf(next[b].slotId)) WRONG_STANCE else 0.0
+                    d * d + if (jump.stanceOf(prev[a]) != jump.stanceOf(next[b])) WRONG_STANCE else 0.0
                 }
             }
             val pick = assign(cost)

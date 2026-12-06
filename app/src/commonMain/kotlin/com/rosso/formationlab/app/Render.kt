@@ -36,7 +36,7 @@ data class ViewPort(val scale: Float, val cx: Float, val cy: Float) {
 /** A view that shows every jumper in every given point (and the tunnel, if one is set). */
 fun fitView(jump: Jump, points: List<Point>, w: Float, h: Float): ViewPort {
     var minX = -1.5; var maxX = 1.5; var minY = -1.5; var maxY = 1.5
-    for (pt in points) for (p in pt.poses) for (v in Body.extent(p, jump.stanceOf(p.slotId))) {
+    for (pt in points) for (p in pt.poses) for (v in Body.extent(p, jump.stanceOf(p))) {
         minX = min(minX, v.x); maxX = max(maxX, v.x); minY = min(minY, v.y); maxY = max(maxY, v.y)
     }
     jump.tunnelFt?.let { val r = it * Space.FT / 2; minX = min(minX, -r); maxX = max(maxX, r); minY = min(minY, -r); maxY = max(maxY, r) }
@@ -99,7 +99,7 @@ private fun figure(p: Pose, st: Stance, suit: Color): List<Part> {
         }
     }
     when (st) {
-        Stance.BELLY -> {
+        Stance.BELLY, Stance.BACK -> {
             val legs = Body.legs(p, st)
             for (k in 0..1) {
                 val knee = legs[2 * k]; val ankle = legs[2 * k + 1]
@@ -166,7 +166,7 @@ fun DrawScope.drawFormation(
 
     for (p in point.poses) {
         val slot = jump.slot(p.slotId) ?: continue
-        val st = slot.stance
+        val st = p.stance ?: slot.stance // a point can override how this jumper flies
         val suit = Color(slot.color)
         val dark = shade(suit, 0.45f)
         val centre = vp.screen(Body.pos(p))
@@ -274,6 +274,15 @@ fun DrawScope.drawFormation(
                     drawLine(tint(suit, 0.22f), vp.screen(Body.at(p, 0.34, -0.1)), vp.screen(Body.at(p, -0.24, -0.1)), 0.1f * s, StrokeCap.Round)
                     drawLine(shade(suit, 0.5f), vp.screen(Body.at(p, 0.3, 0.0)), vp.screen(Body.at(p, -0.14, 0.0)), 0.28f * s, StrokeCap.Round)
                     drawCircle(Color.White.copy(alpha = 0.3f), 0.05f * s, vp.screen(Body.at(p, 0.72, -0.05)))
+                    labelAt = vp.screen(Body.at(p, 0.08, 0.0))
+                    labelSize = 0.26f
+                }
+                Stance.BACK -> {
+                    // Back-flying: no rig in view; chest straps cross the torso and the visor faces up.
+                    val strap = shade(suit, 0.5f)
+                    drawLine(strap, vp.screen(Body.at(p, 0.34, -0.16)), vp.screen(Body.at(p, -0.2, 0.16)), 0.06f * s, StrokeCap.Round)
+                    drawLine(strap, vp.screen(Body.at(p, 0.34, 0.16)), vp.screen(Body.at(p, -0.2, -0.16)), 0.06f * s, StrokeCap.Round)
+                    drawCircle(Color(0xFF90A4AE), 0.09f * s, vp.screen(Body.at(p, 0.7, 0.0)))
                     labelAt = vp.screen(Body.at(p, 0.08, 0.0))
                     labelSize = 0.26f
                 }

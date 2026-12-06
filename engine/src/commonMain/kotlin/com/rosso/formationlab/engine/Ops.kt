@@ -120,7 +120,7 @@ object Ops {
             var bestLen = Body.DRAG_SNAP
             fun consider(v: Vec) { if (v.len() < bestLen) { bestLen = v.len(); best = v } }
             for (m in moved.poses.filter { it.slotId in ids }) for (o in moved.poses.filter { it.slotId !in ids }) {
-                val sm = jump.stanceOf(m.slotId); val so = jump.stanceOf(o.slotId)
+                val sm = jump.stanceOf(m); val so = jump.stanceOf(o)
                 if (Body.hasArms(sm)) for (left in listOf(true, false)) {
                     val h = Body.hand(m, sm, left)
                     Grips.holds(o, so).forEach { consider(it - h) }
@@ -163,6 +163,16 @@ object Ops {
         }
 
     fun autoGrip(jump: Jump, index: Int, ids: Set<Int>?): Jump = editPoint(jump, index) { Grips.autoGrip(jump, it, ids) }
+
+    /**
+     * Sets how the given jumpers fly. With [index], only in that point (they return to their usual
+     * position elsewhere); without, for the whole jump.
+     */
+    fun setStance(jump: Jump, index: Int?, ids: Set<Int>, stance: Stance): Jump =
+        if (index != null) editPoses(jump, index, ids) { it.copy(stance = stance.takeIf { s -> s != jump.stanceOf(it.slotId) }) }
+        else editSlots(jump, ids) { it.copy(stance = stance) }.let { j ->
+            j.copy(points = j.points.map { pt -> pt.copy(poses = pt.poses.map { if (it.slotId in ids) it.copy(stance = null) else it }) })
+        }
 
     fun editSlots(jump: Jump, ids: Set<Int>, f: (Slot) -> Slot): Jump =
         jump.copy(slots = jump.slots.map { if (it.id in ids) f(it) else it })
@@ -218,6 +228,7 @@ object Ops {
                 heading = normDeg(p.heading + normDeg(q.heading - p.heading) * t),
                 leftArm = mix(p.leftArm, q.leftArm), rightArm = mix(p.rightArm, q.rightArm),
                 leftAngle = mix(p.leftAngle, q.leftAngle), rightAngle = mix(p.rightAngle, q.rightAngle),
+                stance = if (t < 0.5) p.stance else q.stance,
             )
         }
     )
