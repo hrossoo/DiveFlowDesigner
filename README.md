@@ -44,6 +44,9 @@ local storage on the web. There are no accounts, no ads and no tracking, and not
 server. Clearing a browser's site data deletes the jumps kept there, so share the jump file
 (`.fplan`, plain JSON) if you want a copy.
 
+The full [privacy notice](https://skydive.rosso.ws/privacy.html) and [terms of use](https://skydive.rosso.ws/terms.html)
+are on the website (sources in `app/src/wasmJsMain/resources/`).
+
 ## Good to know
 
 - **Plane figures are a starting point.** Only the Twin Otter and Caravan door sizes come from

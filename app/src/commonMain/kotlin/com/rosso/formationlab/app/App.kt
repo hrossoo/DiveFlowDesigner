@@ -248,12 +248,18 @@ private fun HomeScreen(store: Store, onOpen: (String) -> Unit, onImport: (String
                 item {
                     Column(Modifier.padding(bottom = 24.dp)) {
                         Text(
+                            "A planning aid only: skydiving is dangerous, and this does not replace training, a briefing or your own judgement.",
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                        Text(
                             "Free and open source (GPL-3.0). Your jumps stay on this device: no account, no ads, nothing sent to a server.",
                             style = MaterialTheme.typography.bodySmall,
                         )
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             TextButton(onClick = { links.openUri(SOURCE_URL) }) { Text("Source code") }
                             TextButton(onClick = { links.openUri(SUPPORT_URL) }) { Text("Support the project") }
+                            TextButton(onClick = { links.openUri(Export.SITE + "privacy.html") }) { Text("Privacy") }
+                            TextButton(onClick = { links.openUri(Export.SITE + "terms.html") }) { Text("Terms of use") }
                         }
                     }
                 }
