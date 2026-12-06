@@ -128,7 +128,7 @@ object Ops {
      * upright if they fly head-up, upside down if head-down, lying flat otherwise. People further
      * away come first, so nearer ones are drawn over them.
      */
-    fun sideView(jump: Jump, point: Point): Point = point.copy(
+    fun sideView(jump: Jump, point: Point): Point = joinHands(jump, point, point.copy(
         view = View.SIDE,
         poses = point.poses.sortedBy { it.y }.map { p ->
             val own = jump.stanceOf(p)
@@ -142,7 +142,56 @@ object Ops {
             }
             Pose(p.slotId, p.x, -p.z, turn, stance = Stance.FULL)
         },
-    )
+    ))
+
+    /**
+     * In the side view, brings together the hands of people who hold each other in the formation,
+     * so a grip still looks like a grip from the side. Two people holding each other meet hand to
+     * hand, halfway; someone holding a person who is not holding back reaches for the nearest part
+     * of them. A hand that cannot reach stays where it is.
+     */
+    private fun joinHands(jump: Jump, from: Point, side: Point): Point {
+        val links = Grips.partners(jump, from)
+        if (links.isEmpty()) return side
+        val poses = side.poses.associateBy { it.slotId }.toMutableMap()
+        val busy = HashSet<Pair<Int, Boolean>>()
+        fun full(id: Int) = poses[id]?.takeIf { it.stance == Stance.FULL }
+        /** The free hand of [id] whose shoulder is nearest to [to]. */
+        fun hand(id: Int, to: Vec): Boolean? = full(id)?.let { p ->
+            listOf(true, false).filter { (id to it) !in busy }.minByOrNull { (Body.shoulder(p, Stance.FULL, it) - to).len() }
+        }
+        fun put(id: Int, left: Boolean, at: Vec): Boolean {
+            val p = full(id) ?: return false
+            val reach = Body.reach(p, Stance.FULL, left, at)
+            if (!reach.ok) return false
+            poses[id] = Body.withHand(p, left, reach); busy += id to left
+            return true
+        }
+        val done = HashSet<Pair<Int, Int>>()
+        for ((a, b) in links) {
+            if ((a to b) in done) continue
+            val pa = full(a) ?: continue
+            val pb = full(b) ?: continue
+            val mutual = (b to a) in links
+            val ha = hand(a, Body.pos(pb)) ?: continue
+            if (mutual) {
+                val hb = hand(b, Body.pos(pa))
+                if (hb != null) {
+                    val mid = (Body.shoulder(pa, Stance.FULL, ha) + Body.shoulder(pb, Stance.FULL, hb)) * 0.5
+                    if (Body.reach(pa, Stance.FULL, ha, mid).ok && Body.reach(pb, Stance.FULL, hb, mid).ok) {
+                        put(a, ha, mid); put(b, hb, mid)
+                        done += a to b; done += b to a
+                        continue
+                    }
+                }
+            }
+            // Reach for the nearest part of the other person that this hand can get to.
+            val from0 = Body.shoulder(pa, Stance.FULL, ha)
+            Grips.holds(pb, Stance.FULL).sortedBy { (it - from0).len() }.firstOrNull { Body.reach(pa, Stance.FULL, ha, it).ok }?.let { put(a, ha, it) }
+            done += a to b
+        }
+        return side.copy(poses = side.poses.map { poses.getValue(it.slotId) })
+    }
 
     /**
      * Adjusts a drag so the result is tidy. With [grid], the jumper being held ([anchor]) lands on

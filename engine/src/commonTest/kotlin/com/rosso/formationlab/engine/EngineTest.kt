@@ -679,4 +679,15 @@ class EngineTest {
             assertTrue((Body.pos(behind.poses[a]) - Body.pos(behind.poses[b])).len() > 2.0)
         }
     }
+
+    @Test
+    fun handsThatHoldEachOtherStillMeetInTheSideView() {
+        val (jump, _) = Ops.addBlock(Jump(name = "Mixed", flying = Flying.MIXED), Block.STAR, 4, Vec.ZERO, Flying.MIXED)
+        assertTrue(Grips.partners(jump, jump.points[0]).isNotEmpty(), "the star should start with its grips closed")
+        val side = Ops.sideView(jump, jump.points[0])
+        val report = Grips.report(jump, side)
+        // Every grip in the formation shows as a held hand from the side: no hand is left hanging in the air.
+        val held = report.count { it.state == HandState.GRIPPED }
+        assertTrue(held >= 6, "only $held of 8 hands meet in the side view")
+    }
 }

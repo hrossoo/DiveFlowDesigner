@@ -56,6 +56,23 @@ object Grips {
         }
     )
 
+    /** Who is holding whom: pairs of slot ids (holder, held), one per hand that has a grip. */
+    fun partners(jump: Jump, point: Point): List<Pair<Int, Int>> {
+        val out = ArrayList<Pair<Int, Int>>()
+        for (a in point.poses) {
+            val s = jump.stanceOf(a)
+            if (!Body.hasArms(s)) continue
+            for (left in listOf(true, false)) {
+                val hand = Body.hand(a, s, left)
+                point.poses.filter { it.slotId != a.slotId }
+                    .map { b -> b to holds(b, jump.stanceOf(b)).minOf { (it - hand).len() } }
+                    .filter { it.second <= Body.GRIP_TOL }
+                    .minByOrNull { it.second }?.let { out += a.slotId to it.first.slotId }
+            }
+        }
+        return out
+    }
+
     /** For every hand: holding something, able to close the gap, or out of reach of everyone. */
     fun report(jump: Jump, point: Point): List<HandReport> {
         val out = ArrayList<HandReport>()
