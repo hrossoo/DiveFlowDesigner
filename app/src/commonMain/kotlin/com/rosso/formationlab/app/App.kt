@@ -27,6 +27,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
@@ -154,6 +155,13 @@ private fun Root(incoming: String?, link: String?, onIncomingHandled: () -> Unit
 private const val SOURCE_URL = "https://github.com/hrossoo/DiveFlowDesigner"
 private const val SUPPORT_URL = "https://github.com/sponsors/hrossoo"
 
+/** Ways to chip in, shown at the top of the front page. The same links are in .github/FUNDING.yml. */
+private val DONATE = listOf(
+    "Venmo" to "https://venmo.com/u/H-Rosso",
+    "Ko-fi" to "https://ko-fi.com/hrosso",
+    "GitHub Sponsors" to SUPPORT_URL,
+)
+
 private const val MAX_START = 120
 
 /** The kinds of jump offered on the front page. [label] is used in the new jump's name. */
@@ -216,6 +224,11 @@ private fun HomeScreen(store: Store, online: Online, onSignIn: () -> Unit, onOnl
                             "Plan your next skydive: build the formation, sequence the points, load the plane and brief the team.",
                             style = MaterialTheme.typography.bodyLarge,
                         )
+                        // Free to use; these keep it going.
+                        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.Center) {
+                            Text("Free and open source. Support it:", Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodyMedium)
+                            DONATE.forEach { (name, url) -> OutlinedButton(onClick = { links.openUri(url) }) { Text(name) } }
+                        }
                     }
                 }
                 item {
