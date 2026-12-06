@@ -50,8 +50,8 @@ server. Clearing a browser's site data deletes the jumps kept there, so share th
   published figures. The other aircraft are marked "approximate" in the app. Every figure can be
   edited per plane; measure your own aircraft if it matters.
 - **Pool pictures are a work in progress.** Formation names and class rules follow the USPA
-  Skydiver's Competition Manual, chapter 9 (November 2026 edition). The 4-way FS and 8-way FS pools (every
-  random and both ends of every block) have first-draft pictures, drawn in this project's own
+  Skydiver's Competition Manual, chapter 9 (November 2026 edition). The 4-way FS, 8-way FS and 4-way VFS pools
+  (every random and both ends of every block) have first-draft pictures, drawn in this project's own
   style; the other pools start as a plain round for you to arrange. The pictures do not say who flies which slot. Always check a draw
   against your event's current rules.
 - **The website needs a recent browser:** Chrome 119, Firefox 120, Safari 18.2, or newer.

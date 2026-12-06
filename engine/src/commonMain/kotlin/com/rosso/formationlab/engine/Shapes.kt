@@ -51,7 +51,7 @@ object Shapes {
                         val d = (Body.hand(b, stances[j], jl) - hand).len()
                         if (d < bestD) { bestD = d; best = Grip(i, left, kind, j, jl, 0) }
                     }
-                    'l', 'f' -> (if (kind == 'l') Body.legs(b, stances[j]) else Body.feet(b, stances[j])).forEachIndexed { k, p -> val d = (p - hand).len(); if (d < bestD) { bestD = d; best = Grip(i, left, kind, j, false, k) } }
+                    'l', 'f' -> (if (kind == 'l') Body.legs(b, stances[j]).ifEmpty { Body.feet(b, stances[j]) } else Body.feet(b, stances[j])).forEachIndexed { k, p -> val d = (p - hand).len(); if (d < bestD) { bestD = d; best = Grip(i, left, kind, j, false, k) } }
                     else -> for (jl in listOf(true, false)) {
                         val d = (Body.shoulder(b, stances[j], jl) - hand).len()
                         if (d < bestD) { bestD = d; best = Grip(i, left, kind, j, jl, 0) }
@@ -64,7 +64,7 @@ object Shapes {
         /** What the hand goes to. A leg grip takes whichever knee or ankle is nearest to the gripping shoulder right now. */
         fun target(g: Grip, on: Pose): Vec = when (g.kind) {
             'l', 'f' -> Body.shoulder(poses[g.i], stances[g.i], g.left).let { from ->
-                (if (g.kind == 'l') Body.legs(on, stances[g.j]) else Body.feet(on, stances[g.j])).minByOrNull { (it - from).len() } ?: Body.pos(on)
+                (if (g.kind == 'l') Body.legs(on, stances[g.j]).ifEmpty { Body.feet(on, stances[g.j]) } else Body.feet(on, stances[g.j])).minByOrNull { (it - from).len() } ?: Body.pos(on)
             }
             else -> Body.shoulder(on, stances[g.j], g.jLeft) // for a hand grip this is the other shoulder; the hands meet half-way
         }

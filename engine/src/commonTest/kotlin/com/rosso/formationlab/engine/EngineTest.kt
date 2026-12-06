@@ -396,6 +396,18 @@ class EngineTest {
                 assertTrue((Body.pos(a) - Body.pos(b)).len() > 0.5, "8-way ${item.code} ${item.name}: jumpers ${a.slotId} and ${b.slotId} overlap")
             }
         }
+        // VFS: every picture names head-down or head-up for all four flyers, and Cross and Trident match what the owner confirmed.
+        val vfs = Pools.find(Pools.USPA, "4-way VFS", "Open")!!.pool
+        assertEquals(38, vfs.items.count { it.pictures.isNotEmpty() })
+        for (item in vfs.items) for (pic in item.pictures) {
+            assertEquals(4, pic.size, item.name)
+            assertTrue(pic.all { it.stance == Stance.HEAD_DOWN || it.stance == Stance.SIT }, "VFS ${item.code} ${item.name}")
+        }
+        assertTrue(vfs.items.first { it.code == "A" }.pictures[0].all { it.stance == Stance.HEAD_DOWN })
+        assertEquals(listOf(Stance.HEAD_DOWN, Stance.SIT, Stance.HEAD_DOWN, Stance.SIT), vfs.items.first { it.code == "O" }.pictures[0].map { it.stance }) // red, blue, green, yellow
+        val vfsJump = Pools.build(vfs, listOf(vfs.items.first { it.code == "O" }, vfs.items.first { it.code == "A" }), "x")
+        assertEquals(2, vfsJump.points[0].poses.count { vfsJump.stanceOf(it) == Stance.HEAD_DOWN })
+        assertEquals(4, vfsJump.points[1].poses.count { vfsJump.stanceOf(it) == Stance.HEAD_DOWN })
         // A drawn round uses the pictures and still has one point per formation.
         val round = listOf(drawn.first { it.code == "M" }, drawn.first { it.code == "A" })
         val jump = Pools.build(open, round, "x")
