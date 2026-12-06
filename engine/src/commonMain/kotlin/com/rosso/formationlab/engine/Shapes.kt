@@ -104,7 +104,9 @@ object Shapes {
                 poses[g.j] = Body.withHand(poses[g.j], g.jLeft, rb)
             } else {
                 val r = Body.reach(a, stances[g.i], g.left, target(g, b))
-                if (!r.ok) problems += "grip $name is out of reach"
+                // A hand on someone's head may reach across the body, so only the distance matters there.
+                val fine = r.ok || (g.kind == 'c' && r.scale in Body.MIN_ARM..Body.MAX_ARM)
+                if (!fine) problems += "grip $name is out of reach"
                 poses[g.i] = Body.withHand(poses[g.i], g.left, r)
             }
         }

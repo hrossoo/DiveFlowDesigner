@@ -408,6 +408,21 @@ class EngineTest {
         val vfsJump = Pools.build(vfs, listOf(vfs.items.first { it.code == "O" }, vfs.items.first { it.code == "A" }), "x")
         assertEquals(2, vfsJump.points[0].poses.count { vfsJump.stanceOf(it) == Stance.HEAD_DOWN })
         assertEquals(4, vfsJump.points[1].poses.count { vfsJump.stanceOf(it) == Stance.HEAD_DOWN })
+        // MFS: two flyers per picture; side views use full-length figures; Waffle Maker is one on the back and one on the belly, as the owner confirmed.
+        val mfs = Pools.find(Pools.USPA, "2-way MFS", "Open")!!.pool
+        assertEquals(38, mfs.items.count { it.pictures.isNotEmpty() })
+        for (item in mfs.items) {
+            assertEquals(item.pictures.size, item.views.size, item.name)
+            item.pictures.forEachIndexed { n, pic ->
+                assertEquals(2, pic.size, item.name)
+                assertTrue(pic.all { it.stance != null }, "MFS ${item.code} ${item.name}")
+                if (item.views[n] == View.SIDE) assertTrue(pic.all { it.stance == Stance.FULL }, "MFS ${item.code} side view")
+            }
+        }
+        assertEquals(setOf(Stance.BACK, Stance.BELLY), mfs.items.first { it.code == "L" }.pictures[0].map { it.stance!! }.toSet())
+        assertEquals(View.SIDE, mfs.items.first { it.code == "A" }.views[0]); assertEquals(View.BELOW, mfs.items.first { it.code == "N" }.views[0])
+        val mfsJump = Pools.build(mfs, listOf(mfs.items.first { it.code == "A" }, mfs.items.first { it.code == "K" }), "x")
+        assertEquals(listOf(View.SIDE, View.TOP), mfsJump.points.map { it.view })
         // A drawn round uses the pictures and still has one point per formation.
         val round = listOf(drawn.first { it.code == "M" }, drawn.first { it.code == "A" })
         val jump = Pools.build(open, round, "x")
