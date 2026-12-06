@@ -17,6 +17,28 @@
 <div id="loading">Loading DiveFlowDesigner...</div>
 <noscript>DiveFlowDesigner needs JavaScript to run. <a href="privacy.html">Privacy</a> &middot; <a href="terms.html">Terms of use</a></noscript>
 <script>
+    // If the app stops with an error, say so on the page instead of leaving it blank. The message
+    // goes on the page's root element, because the app takes over the body once it starts.
+    (function () {
+        var shown = false;
+        function show(what) {
+            if (shown) return; shown = true;
+            var box = document.createElement('div');
+            box.setAttribute('role', 'alert');
+            box.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:2000;background:#B71C1C;color:#fff;font:15px system-ui,sans-serif;padding:14px 16px;line-height:1.4';
+            var title = document.createElement('strong');
+            title.textContent = 'DiveFlowDesigner hit a problem and may not work in this browser. ';
+            var detail = document.createElement('span');
+            detail.textContent = 'Please report this message: ' + what;
+            box.append(title, detail);
+            document.documentElement.appendChild(box);
+        }
+        function text(e) { try { return (e && (e.stack || e.message)) ? String(e.message || e) + ' | ' + String(e.stack || '').split('\n').slice(0, 4).join(' / ') : String(e); } catch (x) { return 'unknown error'; } }
+        window.addEventListener('error', function (ev) { show(text(ev.error || ev.message)); });
+        window.addEventListener('unhandledrejection', function (ev) { show(text(ev.reason)); });
+        var original = console.error;
+        console.error = function () { try { show(Array.prototype.map.call(arguments, text).join(' ')); } catch (x) {} return original.apply(console, arguments); };
+    })();
     // If the app has not started after a while, the browser is probably too old to run it.
     setTimeout(function () {
         var e = document.getElementById('loading');

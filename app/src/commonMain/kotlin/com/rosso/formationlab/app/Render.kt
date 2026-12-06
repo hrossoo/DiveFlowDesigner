@@ -76,8 +76,30 @@ private class Part(val a: Vec, val b: Vec, val w: Double, val color: Color)
 private fun disc(c: Vec, r: Double, color: Color) = Part(c, c, 2 * r, color)
 
 /** Sky backdrop with a one-metre grid and a mark at the centre of the formation space. */
+/** Set to false the first time the browser's graphics layer refuses to make a gradient. */
+private var gradientsWork = true
+
+/**
+ * Draws with a gradient from [a] to [b], or with one flat colour halfway between when a gradient is
+ * not possible. Two cases need the flat colour: the two points are the same place (something drawn
+ * before it has a size), and Safari on iOS, where the graphics layer refuses to make gradients at
+ * all and would otherwise stop the whole app with a blank page.
+ */
+private inline fun shaded(colors: List<Color>, a: Offset, b: Offset, draw: (Brush) -> Unit) {
+    val length = (b - a).getDistance()
+    if (gradientsWork && length.isFinite() && length > 0.5f) {
+        try {
+            draw(Brush.linearGradient(colors, a, b))
+            return
+        } catch (e: Throwable) {
+            gradientsWork = false
+        }
+    }
+    draw(androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.lerp(colors.first(), colors.last(), 0.5f)))
+}
+
 fun DrawScope.drawBackdrop(vp: ViewPort, dark: Boolean) {
-    drawRect(Brush.verticalGradient(if (dark) listOf(Color(0xFF0A1420), Color(0xFF172A40)) else listOf(Color(0xFFD6E8FA), Color(0xFFF8FBFF))))
+    shaded(if (dark) listOf(Color(0xFF0A1420), Color(0xFF172A40)) else listOf(Color(0xFFD6E8FA), Color(0xFFF8FBFF)), Offset.Zero, Offset(0f, size.height)) { drawRect(it) }
     val line = if (dark) Color.White.copy(alpha = 0.06f) else Color(0xFF1565C0).copy(alpha = 0.07f)
     if (vp.scale >= 14f) {
         val tl = vp.world(Offset.Zero)
@@ -258,7 +280,7 @@ fun DrawScope.drawFormation(
                 Stance.CRW -> {
                     // Front view: lines run from the pilot's risers up to the canopy.
                     for (t in listOf(0.03f, 0.28f, 0.72f, 0.97f)) drawLine(dark.copy(alpha = 0.7f), at(0.75, if (t < 0.5f) -0.3 else 0.3), seam(t).second, thin)
-                    drawPath(shape(Offset.Zero), Brush.linearGradient(listOf(tint(suit, 0.25f), shade(suit, 0.8f)), pts[0], pts[2]))
+                    shaded(listOf(tint(suit, 0.25f), shade(suit, 0.8f)), pts[0], pts[2]) { drawPath(shape(Offset.Zero), it) }
                     drawPath(shape(Offset.Zero), dark, style = Stroke(edge))
                     for (k in 1..6) seam(k / 7f).let { (a, b) -> drawLine(dark.copy(alpha = 0.55f), a, b, thin) }
                     // The pilot: arms up on the risers, body, legs.
@@ -277,7 +299,7 @@ fun DrawScope.drawFormation(
                     labelSize = 0.24f
                 }
                 Stance.CANOPY_TOP -> {
-                    drawPath(shape(Offset.Zero), Brush.linearGradient(listOf(tint(suit, 0.25f), shade(suit, 0.8f)), pts[0], pts[2]))
+                    shaded(listOf(tint(suit, 0.25f), shade(suit, 0.8f)), pts[0], pts[2]) { drawPath(shape(Offset.Zero), it) }
                     drawPath(shape(Offset.Zero), dark, style = Stroke(edge))
                     for (k in 1..6) seam(k / 7f).let { (a, b) -> drawLine(dark.copy(alpha = 0.55f), a, b, thin) }
                     drawLine(dark, along(pts[0], pts[1], 0.2f), at(1.0, 0.0), thin)
@@ -286,7 +308,7 @@ fun DrawScope.drawFormation(
                     drawCircle(HELMET, 0.13f * s, at(1.0, 0.0))
                 }
                 else -> {
-                    drawPath(shape(Offset.Zero), Brush.linearGradient(listOf(tint(suit, 0.25f), shade(suit, 0.8f)), pts[0], pts[2]))
+                    shaded(listOf(tint(suit, 0.25f), shade(suit, 0.8f)), pts[0], pts[2]) { drawPath(shape(Offset.Zero), it) }
                     drawPath(shape(Offset.Zero), dark, style = Stroke(edge))
                     drawLine(shade(suit, 0.7f), at(0.5, 0.0), at(-0.55, 0.0), 0.3f * s, StrokeCap.Round)
                     drawCircle(dark, 0.14f * s + edge / 2, at(0.62, 0.0))
